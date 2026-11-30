@@ -1,0 +1,7 @@
+de421.bsp
+__pycache__/
+.pytest_cache/
+.streamlit/secrets.toml
+*.pyc
+.venv/
+venv/

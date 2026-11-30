@@ -1,0 +1,10 @@
+# Tamil Josiyam Engine — V1 calculation stack
+# pyswisseph is the spec-preferred Swiss Ephemeris binding; on this Windows
+# host it requires MSVC to build, so Skyfield + DE421 is the default
+# astronomy backend (same JPL-class positions, documented Lahiri ayanamsa).
+skyfield>=1.49
+jplephem>=2.21
+numpy>=1.26
+streamlit>=1.32
+tzdata>=2024.1
+pytest>=8.0
