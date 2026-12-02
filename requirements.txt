@@ -1,13 +1,11 @@
-# Tamil Josiyam Engine — V1 calculation stack
-# pyswisseph is the spec-preferred Swiss Ephemeris binding; on this Windows
-# host it requires MSVC to build, so Skyfield + DE421 is the default
-# astronomy backend (same JPL-class positions, documented Lahiri ayanamsa).
-skyfield>=1.49
-jplephem>=2.21
-numpy>=1.26
-streamlit>=1.58  # tested on 1.58 (segmented_control, metric delta_arrow)
-tzdata>=2024.1
-timezonefinder>=6.5  # time zone for typed map coordinates (offline)
-pytest>=8.0
-fpdf2>=2.8  # PDF reports
-uharfbuzz>=0.39  # Tamil text shaping in the PDF (fonts: Noto, SIL OFL 1.1)
+# Exact versions the app was tested with (96 tests, Python 3.12).
+# Streamlit is pinned on purpose: newer releases change widgets such as the date picker.
+skyfield==1.55  # planet positions from NASA JPL DE421
+jplephem==2.24
+numpy==2.5.1
+streamlit==1.58.0
+tzdata==2026.2
+timezonefinder==9.2.0  # time zone for typed map coordinates (offline)
+fpdf2==2.9.0  # PDF reports
+uharfbuzz==0.57.0  # Tamil text shaping in the PDF (fonts: Noto, SIL OFL 1.1)
+pytest==8.3.5
