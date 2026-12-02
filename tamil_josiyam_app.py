@@ -90,6 +90,8 @@ st.html("""<script>
 # JPL DE421 kernel span (NAIF de421.bsp): 1899-07-29 to 2053-10-09.
 DE421_MIN_DATE = date(1900, 1, 1)
 DE421_MAX_DATE = date(2053, 10, 9)
+# what the date pickers offer: whole years 1900 to 2050, inside the kernel span
+PICK_MIN_DATE, PICK_MAX_DATE = date(1900, 1, 1), date(2050, 12, 31)
 
 
 # ------------------------------------------------------------------ cached engine calls
@@ -168,8 +170,8 @@ def facts(rows: list[tuple[str, str, str, bool]]) -> None:
 
 
 def date_input(label: str, value: date, key: str):
-    return st.date_input(label, value=value, min_value=DE421_MIN_DATE, max_value=DE421_MAX_DATE,
-                         key=key, format="DD/MM/YYYY")
+    return st.date_input(label, value=value, min_value=PICK_MIN_DATE, max_value=PICK_MAX_DATE,
+                         key=key, format="DD/MM/YYYY", help=t("date_range_note"))
 
 
 def time_picker(label: str, default: time, key: str) -> time:

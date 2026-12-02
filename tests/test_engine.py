@@ -272,7 +272,7 @@ def test_i18n_planet_and_ui_strings():
     assert t("tab_portrait", "en") == "About you"
     assert t("everyday_words", "en").startswith("In everyday")
     assert "2000" not in t("date_range_note", "en") or "Not capped" in t("date_range_note", "en")
-    assert "1900" in t("date_range_note", "en") and "2053" in t("date_range_note", "en")
+    assert "1900" in t("date_range_note", "en") and "2050" in t("date_range_note", "en")
     from tamil_josiyam.viz.charts import south_indian_svg
     svg = south_indian_svg({
         "lagna": {"rasi": "Gemini", "lon": 70.0},
