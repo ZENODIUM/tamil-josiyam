@@ -88,7 +88,7 @@ On [Streamlit Community Cloud](https://share.streamlit.io): **Create app**, pick
 
 ## Privacy
 
-The app keeps no database, accounts or logs of birth details, sets no tracking cookies, has no ads or analytics, and sends nothing to other services. Results sit in server memory for at most an hour. Browser autocomplete is off on every field. Full note: [PRIVACY.md](PRIVACY.md), also shown in the app's footer.
+The app keeps no database, accounts or logs of birth details, adds no tracking cookies, ads or analytics of its own, and sends nothing to other services. The hosted site on Streamlit Community Cloud carries the host's own cookies and visitor analytics (including Google Analytics), as every app there does; self-host it to avoid them. Results sit in server memory for at most an hour. Browser autocomplete is off on every field. Full note: [PRIVACY.md](PRIVACY.md), also shown in the app's footer.
 
 ## Licence
 
