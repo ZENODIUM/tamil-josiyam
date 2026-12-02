@@ -4,19 +4,16 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from tamil_josiyam.data.ashtakavarga import EXPECTED_TOTALS, SAV_TOTAL, RAMAN_1918_SIGNS, RAMAN_1918_SUN_BAV, RAMAN_1918_SAV
 from tamil_josiyam.data.nakshatras import NAKSHATRAS, nakshatra_from_longitude, NAKSHATRA_SPAN
 from tamil_josiyam.data.planets import NATURAL_FRIENDS, NATURAL_ENEMIES, VIMSHOTTARI_YEARS, VIMSHOTTARI_SEQUENCE
 from tamil_josiyam.data.tamil_calendar import samvatsara_for_tamil_year_start, SAMVATSARA
 from tamil_josiyam.data.terminology import normalize_query
 from tamil_josiyam.data.rules_catalog import RULES, KALASARPA_TYPES
-from tamil_josiyam.engine.ashtakavarga import compute_ashtakavarga
 from tamil_josiyam.engine.porutham import match_porutham, _dina, _rajju, _vedha, _mahendra, _rasi
 from tamil_josiyam.engine.dignity import natural_relation, compound_relation, temporal_relation
 from tamil_josiyam.engine.dasa import vimshottari_balance
 from tamil_josiyam.engine.chart import build_chart
 from tamil_josiyam.engine.varga import varga_sign_index
-from tamil_josiyam.engine.intent import route
 from tamil_josiyam.schema import Rule
 
 
@@ -47,39 +44,6 @@ def test_grah_maitri_bphs():
     assert compound_relation("friend", "friend") == "great_friend"
     assert compound_relation("enemy", "enemy") == "great_enemy"
     assert compound_relation("friend", "enemy") == "neutral"
-
-
-def test_ashtakavarga_raman_1918():
-    # Fake a chart-like object with Raman's sign indices
-    rasis = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-             "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]
-    inv = {v: k for k, v in enumerate(rasis)}
-    # Map planet -> rasi name from RAMAN_1918_SIGNS which stores sign INDEX
-    names = {0: "Aries", 1: "Taurus", 2: "Gemini", 3: "Cancer", 4: "Leo", 5: "Virgo",
-             6: "Libra", 7: "Scorpio", 8: "Sagittarius", 9: "Capricorn", 10: "Aquarius", 11: "Pisces"}
-    planets = []
-    for p, idx in RAMAN_1918_SIGNS.items():
-        if p == "Lagna":
-            continue
-        planets.append({
-            "planet": p, "rasi": names[idx], "sidereal_lon": idx * 30 + 5,
-            "house_whole_sign": 1, "retrograde": False, "degree_in_sign": 5,
-            "nakshatra": "Ashwini", "pada": 1,
-        })
-    # add rahu/ketu dummy for chart completeness not used by AV
-    for p, r in [("Rahu", "Aries"), ("Ketu", "Libra")]:
-        planets.append({"planet": p, "rasi": r, "sidereal_lon": 0, "house_whole_sign": 1,
-                        "retrograde": True, "degree_in_sign": 0, "nakshatra": "Ashwini", "pada": 1})
-    chart = {
-        "lagna": {"rasi": names[RAMAN_1918_SIGNS["Lagna"]]},
-        "planets": planets,
-    }
-    av = compute_ashtakavarga(chart)
-    assert av["sav_total"] == SAV_TOTAL
-    for k, tot in EXPECTED_TOTALS.items():
-        assert av["totals"][k] == tot
-    assert av["bhinna"]["Sun"] == RAMAN_1918_SUN_BAV
-    assert av["sarva"] == RAMAN_1918_SAV
 
 
 def test_porutham_known_rules():
@@ -113,8 +77,6 @@ def test_terminology_aliases():
     hits = normalize_query("எனக்கு சனி திசை மற்றும் ஏழரை சனி")
     assert "PLANET_SATURN" in hits
     assert "DASA_MAHA" in hits
-    r = route("Will I get this job? KP prashna")
-    assert "kp_prashna" in r["domains"]
 
 
 def test_every_rule_has_provenance():
@@ -187,12 +149,12 @@ def test_panchangam_tamil_year_puthandu_2024():
     assert p2["anchored_at"] == "sunrise"
 
 
-def test_pipeline_sav_and_namakaranam():
+def test_pipeline_trimmed_modules():
     from tamil_josiyam.engine.pipeline import full_report
     rep = full_report("T", datetime(1990, 5, 15, 9, 30), "Asia/Kolkata", 13.0827, 80.2707)
-    assert rep["ashtakavarga"]["sav_total"] == 337
+    assert "shadbala" not in rep and "panchapakshi" not in rep
     assert rep["chart"]["moon_nakshatra"] == "Uttara Ashadha"
-    assert rep["namakaranam"]["latin"] == "Be"
+    assert "namakaranam" not in rep
     assert rep["doshas"]["kalasarpa"]["complete"] is False
     assert rep["doshas"]["kalasarpa"]["type"] is None
 
@@ -209,17 +171,19 @@ def test_gana_nadi_partition():
 
 
 def test_rasi_porutham_sama_saptama_is_a_match():
-    """Tamil sources: 7th is best; 6/8 is the dosha. Engine previously failed 7th — regression lock."""
+    """Tamil sources: 7th is best; 6/8 and 2/12 fail (prokerala rasi-porutham page)."""
     r = _rasi("Cancer", "Capricorn")
     assert r["seventh"] is True and r["match"] is True and r["grade"] == "sama_saptama"
     r6 = _rasi("Taurus", "Libra")
     assert r6["shashtashtama"] is True and r6["match"] is False
     r8 = _rasi("Taurus", "Sagittarius")
     assert r8["shashtashtama"] is True and r8["match"] is False
-    r12 = _rasi("Aries", "Pisces")
-    assert r12["match"] is True  # 12th is not a default fail
-    r12b = _rasi("Aries", "Pisces", mode="prokerala_6_8_12")
-    assert r12b["match"] is False
+    # Prokerala Tamil rasi porutham: 6/8/12 positions of either partner fail, so counts 2 and 12 fail.
+    assert _rasi("Aries", "Pisces")["match"] is False
+    assert _rasi("Aries", "Taurus")["match"] is False
+    assert _rasi("Aries", "Pisces", mode="shashtashtama_only")["match"] is True
+    for good in ("Aries", "Gemini", "Cancer", "Leo", "Sagittarius", "Capricorn", "Aquarius"):
+        assert _rasi("Aries", good)["match"] is True, good
 
 
 def test_vimshottari_balance_does_not_rescale_antardashas():
@@ -245,13 +209,6 @@ def test_vimshottari_balance_does_not_rescale_antardashas():
     assert [a["lord"] for a in ads] == ["Rahu", "Jupiter", "Saturn", "Mercury"]
 
 
-def test_ashtakavarga_table_row_sums():
-    from tamil_josiyam.data.ashtakavarga import BHINNA
-    for planet, contributors in BHINNA.items():
-        total = sum(len(hs) for hs in contributors.values())
-        assert total == EXPECTED_TOTALS[planet], (planet, total)
-
-
 def test_puthandu_2024_chennai_matches_drik_limbs():
     """Golden: Drik Panchang Chennai 14 Apr 2024 sunrise-anchored limbs."""
     from tamil_josiyam.engine.panchangam import compute_panchangam
@@ -271,40 +228,11 @@ def test_puthandu_2024_chennai_matches_drik_limbs():
     assert p["ayana"] == "Uttarayana"
 
 
-def test_nadi_module_never_fabricates_a_leaf():
-    from tamil_josiyam.related import NADI_EDUCATION
-    assert "never generate or fabricate" in NADI_EDUCATION["never"].lower()
-    assert "nadi_porutham" in NADI_EDUCATION["distinction"]
-    assert "nadi_jothidam" in NADI_EDUCATION["distinction"]
-
-
 def test_rahu_kalam_weekday_parts():
     from tamil_josiyam.data.tamil_calendar import RAHU_KALAM_PART
     # Python weekday(): Mon=0 … Sun=6. Sunday 8th part, Monday 2nd part.
     assert RAHU_KALAM_PART[6] == 8
     assert RAHU_KALAM_PART[0] == 2
-
-
-def test_amrita_siddhi_monday_is_mrigashira_not_revati():
-    from tamil_josiyam.data.muhurtham_tables import AMRITA_SIDDHI, AMRITA_SIDDHI_VARIANT_MONDAY_REVATI
-    from tamil_josiyam.engine.muhurtham import score_event
-    assert AMRITA_SIDDHI[0] == "Mrigashira"
-    assert AMRITA_SIDDHI[4] == "Revati"
-    assert AMRITA_SIDDHI[6] == "Hasta"
-    assert AMRITA_SIDDHI_VARIANT_MONDAY_REVATI == "Revati"
-    panch = {
-        "nakshatra": {"en": "Mrigashira"},
-        "moon_rasi": {"en": "Taurus"},
-        "tithi": {"rikta": False, "name": "Panchami"},
-        "karana": {"vishti": False},
-        "yoga": {"inauspicious": False, "name": "Siddha"},
-        "tamil_month": {"en": "Chithirai"},
-        "vara": {"weekday": 0, "en": "Mon"},
-        "when": "2026-09-14 12:00:00",
-        "rahu_kalam": {"start": "07:30"},
-    }
-    s = score_event(panch, "Rohini", "Taurus", "travel")
-    assert any("Amrita" in r for r in s["reasons"])
 
 
 def test_tamil_vasya_diverges_on_libra_virgo():
@@ -318,37 +246,15 @@ def test_tamil_vasya_diverges_on_libra_virgo():
 
 
 def test_expanded_tables_inventory():
-    from tamil_josiyam.data.muhurtham_tables import EVENT_RULES
-    from tamil_josiyam.data.cities import CITIES
-    from tamil_josiyam.data.remedies import NAVAGRAHA_GRAPH, KM_FROM_KUMBAKONAM, NAVAGRAHA_CIRCUIT
     from tamil_josiyam.data.source_registry import SOURCES
     from tamil_josiyam.data.golden_references import GOLDEN_PANCHANGAM, GOLDEN_CHARTS
     from tamil_josiyam.data.life_areas import LIFE_AREAS
     from tamil_josiyam.data.gochara_tables import SADE_SATI_HOUSES
-    assert set(EVENT_RULES) >= {
-        "marriage", "griha_pravesam", "namakaranam", "upanayanam",
-        "education", "travel", "business", "vehicle", "seemantham",
-        "ear_piercing", "religious",
-    }
-    assert len(CITIES) >= 35
-    assert "Karaikal" in CITIES and "Chennai" in CITIES
-    assert NAVAGRAHA_CIRCUIT[-2:] == ["Rahu", "Ketu"]
-    assert len(NAVAGRAHA_GRAPH) == 9
-    assert KM_FROM_KUMBAKONAM["Saturn"] == 55
     assert len(SOURCES) >= 20
     assert any(g["id"] == "puthandu_2024_chennai_drik" for g in GOLDEN_PANCHANGAM)
     assert any(g["id"] == "india_independence_1947" for g in GOLDEN_CHARTS)
     assert SADE_SATI_HOUSES == {12, 1, 2}
     assert "health" in LIFE_AREAS
-
-
-def test_namakaranam_uttara_ashadha_be_vs_bhe_variant():
-    from tamil_josiyam.data.namakaranam import syllables_for
-    s = syllables_for(20, 1)
-    assert s["latin"] == "Be"
-    assert s["tamil"] == "பே"
-    assert s["variant"]["latin"] == "Bhe"
-    assert s["table"] == "drik_swar_siddhanta_v1"
 
 
 def test_i18n_planet_and_ui_strings():
@@ -359,8 +265,8 @@ def test_i18n_planet_and_ui_strings():
     assert nak_label("Rohini", "ta") == "ரோகிணி"
     assert nak_en("ரோகிணி") == "Rohini"
     assert rasi_en("மேஷம்") == "Aries"
-    assert t("compute", "en") == "Compute"
-    assert t("compute", "ta") == "கணி"
+    assert t("compute", "en") == "Show my horoscope"
+    assert t("compute", "ta") == "என் ஜாதகம் காட்டு"
     assert "Lucide" in t("icon_credit", "en")
     assert t("hero_alt", "en").startswith("South Indian")
     assert t("tab_portrait", "en") == "About you"
@@ -372,8 +278,8 @@ def test_i18n_planet_and_ui_strings():
         "lagna": {"rasi": "Gemini", "lon": 70.0},
         "planets": [{"planet": "Moon", "rasi": "Sagittarius", "sidereal_lon": 270.0, "retrograde": False}],
     }, lang="en", theme="light")
-    assert "#fffcf7" in svg
-    assert "#fff8ee" in svg
+    from tamil_josiyam.viz.charts import PALETTES
+    assert PALETTES["light"]["bg"] in svg and PALETTES["light"]["stroke_lagna"] in svg
     assert "South Indian" in svg
     svg_ta = south_indian_svg({
         "lagna": {"rasi": "Gemini", "lon": 70.0},
@@ -382,18 +288,12 @@ def test_i18n_planet_and_ui_strings():
     assert "மிதுனம்" in svg_ta
 
 
-def test_brand_and_chart_svgs():
-    from tamil_josiyam.ui.theme import BRAND, PAPER, brand_header_html
-    from tamil_josiyam.viz.charts import bars_svg, porutham_strip_svg, muhurtham_score_svg
+def test_brand_header():
+    from tamil_josiyam.ui.theme import BRAND, PAPER, brand_header_html, section_title
     html = brand_header_html("Title", "Caption", "Kicker")
     assert BRAND.startswith("#") and PAPER.startswith("#")
     assert "brand-title" in html and "Kicker" in html
-    svg = bars_svg([("Aries", 28), ("Taurus", 12)], "SAV", max_v=40)
-    assert "Aries" in svg and "28" in svg
-    strip = porutham_strip_svg({"dina": {"match": True}, "gana": {"match": False}}, ["dina", "gana"], lang="en")
-    assert "Yes" in strip and "No" in strip
-    scores = muhurtham_score_svg([{"date": "2026-09-18T12:00:00", "score": 3}, {"date": "2026-09-19T12:00:00", "score": -1}], lang="en")
-    assert "Muhurtham" in scores
+    assert "<h3>Match</h3>" in section_title("Match", "sub")
 
 
 def test_lucide_style_icons_use_brand_color():
@@ -410,8 +310,6 @@ def test_lucide_style_icons_use_brand_color():
     assert GOLD in icon("kolam") and "<circle" in icon("wheel")
     from pathlib import Path
     assets = Path(__file__).resolve().parents[1] / "tamil_josiyam" / "ui" / "assets"
-    assert (assets / "header-banner.png").is_file()
-    assert (assets / "empty-kolam.png").is_file()
     assert (assets / "app-mark.png").is_file()
 
 
@@ -427,50 +325,18 @@ def test_de421_civil_window_covers_present():
 
 def test_dignity_degree_bands_before_whole_sign_exaltation():
     from tamil_josiyam.engine.dignity import dignity_of
-    assert dignity_of("Moon", "Taurus", 3.0) == "exalted"
+    # BPHS ch.3 v.51-54: Moon exalted in the first 3° of Taurus, moolatrikona for the rest.
+    assert dignity_of("Moon", "Taurus", 2.0) == "exalted"
     assert dignity_of("Moon", "Taurus", 10.0) == "moolatrikona"
-    assert dignity_of("Moon", "Taurus", 25.0) == "exalted"
+    assert dignity_of("Moon", "Taurus", 25.0) == "moolatrikona"
     assert dignity_of("Moon", "Cancer", 12.0) == "own"
     assert dignity_of("Mercury", "Virgo", 10.0) == "exalted"
     assert dignity_of("Mercury", "Virgo", 18.0) == "moolatrikona"
+    assert dignity_of("Mercury", "Virgo", 15.5) == "moolatrikona"
     assert dignity_of("Mercury", "Virgo", 25.0) == "own"
     assert dignity_of("Sun", "Leo", 10.0) == "moolatrikona"
     assert dignity_of("Sun", "Leo", 25.0) == "own"
     assert dignity_of("Sun", "Aries", 10.0) == "exalted"
-
-
-def test_shadbala_uccha_peaks_at_exaltation_degree():
-    from tamil_josiyam.engine.shadbala import shadbala
-    names = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-             "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"]
-    # Sun exalted at 10° Aries (lon 10). Place others in later signs, house 2 (not kendra).
-    def planet(name, rasi, deg):
-        idx = names.index(rasi)
-        return {
-            "planet": name, "rasi": rasi, "degree_in_sign": deg,
-            "sidereal_lon": idx * 30 + deg, "house_whole_sign": 2,
-            "retrograde": False, "nakshatra": "Ashwini", "pada": 1,
-        }
-    base = {
-        "Sun": ("Aries", 10.0),
-        "Moon": ("Cancer", 5.0),
-        "Mars": ("Aries", 20.0),
-        "Mercury": ("Gemini", 5.0),
-        "Jupiter": ("Sagittarius", 5.0),
-        "Venus": ("Libra", 5.0),
-        "Saturn": ("Aquarius", 5.0),
-    }
-    chart_exact = {
-        "person": {"dt_local": "1990-05-15 09:30:00"},
-        "planets": [planet(n, r, d) for n, (r, d) in base.items()],
-    }
-    chart_off = {
-        "person": {"dt_local": "1990-05-15 09:30:00"},
-        "planets": [planet(n, r, d + (10 if n == "Sun" else 0)) for n, (r, d) in base.items()],
-    }
-    exact = shadbala(chart_exact)["planets"]["Sun"]["sthana"]
-    off = shadbala(chart_off)["planets"]["Sun"]["sthana"]
-    assert exact > off
 
 
 def test_catalog_has_dasa_and_panchanga_rule_ids():

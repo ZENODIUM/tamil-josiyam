@@ -56,7 +56,7 @@ def current_transits(chart: dict, when: datetime | None = None) -> dict:
         "ardha_ashtama_sani": {"active": sat_h == ARDHA_ASHTAMA_SANI_HOUSE, "rule_id": "ARDHA_ASHTAMA_SANI_001"},
         "kandaka_sani": {
             "active": sat_h in KANDAKA_SANI_DEFAULT,
-            "note": "Tamil Kandaka Sani is commonly 4th and 8th from natal Moon; some include 7th — not applied here.",
+            "note": "Tamil Kandaka Sani is commonly 4th and 8th from natal Moon; some include 7th, not applied here.",
         },
         "guru_from_moon": jup_h,
         "guru_favourable": jup_h in GURU_FAVOURABLE_FROM_MOON,

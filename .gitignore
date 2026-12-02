@@ -5,3 +5,17 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+# never publish local secrets, logs or editor junk
+.env
+.env.*
+*.log
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# private working notes
+datalogs.md
+tamil-josiyam-mega-platform-spec.md

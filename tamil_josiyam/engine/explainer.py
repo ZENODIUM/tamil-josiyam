@@ -24,7 +24,7 @@ def explain_firings(firings: list, lang: str = "en") -> list[dict]:
         elif lang == "tanglish":
             text = (
                 f"{'Rule fired' if fired else 'Rule did not fire'}: {rule.interpretation} "
-                f"— source {rule.source}, confidence {rule.confidence}."
+                f", source {rule.source}, confidence {rule.confidence}."
             )
         else:
             text = (
@@ -32,7 +32,7 @@ def explain_firings(firings: list, lang: str = "en") -> list[dict]:
                 f"[source: {rule.source} / {rule.source_passage}; confidence: {rule.confidence}]"
             )
         if cancelled:
-            text += " CANCELLED by a cancellation clause — do not report as active."
+            text += " CANCELLED by a cancellation clause: do not report as active."
         out.append({
             "rule_id": rid,
             "fired": fired,

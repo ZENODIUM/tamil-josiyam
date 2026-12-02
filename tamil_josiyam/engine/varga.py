@@ -68,15 +68,15 @@ def varga_sign_index(lon: float, d: int) -> int:
         part = int(x / 1.25)
         start = 4 if odd else 3
         return (start + part) % 12
-    if d == 27:
+    if d == 27:  # Bhamsa — fiery from Aries, earthy from Cancer, airy from Libra, watery from Capricorn
         part = int(x / (30.0 / 27.0))
-        modality = s % 3
-        start = 0 if modality == 0 else (4 if modality == 1 else 8)
+        start = (s % 4) * 3  # element of sign: Aries fire, Taurus earth, Gemini air, Cancer water
         return (start + part) % 12
     if d == 30:  # Trimsamsa — planet lords mapped to signs
         # Odd: 0-5 Mars(Aries), 5-10 Sat(Aq), 10-18 Jup(Sag), 18-25 Merc(Gem), 25-30 Ven(Lib)
+        # Even (reversed): 0-5 Ven(Taurus), 5-12 Merc(Virgo), 12-20 Jup(Pisces), 20-25 Sat(Cap), 25-30 Mars(Sco)
         table_odd = [(5, 0), (10, 10), (18, 8), (25, 2), (30, 6)]
-        table_even = [(5, 1), (10, 5), (18, 11), (25, 9), (30, 7)]  # Taurus, Virgo, Pisces, Cap, Sco
+        table_even = [(5, 1), (12, 5), (20, 11), (25, 9), (30, 7)]
         table = table_odd if odd else table_even
         for lim, idx in table:
             if x < lim:
@@ -86,9 +86,9 @@ def varga_sign_index(lon: float, d: int) -> int:
         part = int(x / 0.75)
         start = 0 if odd else 6
         return (start + part) % 12
-    if d == 45:
+    if d == 45:  # Akshavedamsa — movable from Aries, fixed from Leo, dual from Sagittarius
         part = int(x / (30.0 / 45.0))
-        start = 0 if odd else 4
+        start = (s % 3) * 4
         return (start + part) % 12
     if d == 60:
         part = int(x / 0.5)

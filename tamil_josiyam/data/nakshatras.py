@@ -54,17 +54,22 @@ _NADI = {
 }
 
 # Rajju — five-body-part grouping. Same Rajju = Rajju dosha (most critical Tamil gate).
-# Table matches RVA / Prokerala / Tamilcube mainstream grouping.
+# Zig-zag 6/6/6/6/3 grouping, verified 2026-11-30 against
+# https://www.prokerala.com/astrology/porutham/rajju-porutham.htm
+# (earlier versions wrongly put Shravana and both Bhadrapadas in Pada).
 _RAJJU = {
     "Siro": ["Mrigashira", "Chitra", "Dhanishta"],          # head
-    "Kantha": ["Rohini", "Ardra", "Hasta", "Swati", "Shatabhisha"],  # neck
-    "Udara": ["Krittika", "Punarvasu", "Uttara Phalguni", "Vishakha", "Uttara Ashadha"],
-    "Kati": ["Bharani", "Pushya", "Purva Phalguni", "Anuradha", "Purva Ashadha"],
-    "Pada": ["Ashwini", "Ashlesha", "Magha", "Jyeshtha", "Mula", "Shravana",
-             "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"],
+    "Kantha": ["Rohini", "Ardra", "Hasta", "Swati", "Shravana", "Shatabhisha"],  # neck
+    "Udara": ["Krittika", "Punarvasu", "Uttara Phalguni", "Vishakha", "Uttara Ashadha",
+              "Purva Bhadrapada"],
+    "Kati": ["Bharani", "Pushya", "Purva Phalguni", "Anuradha", "Purva Ashadha",
+             "Uttara Bhadrapada"],
+    "Pada": ["Ashwini", "Ashlesha", "Magha", "Jyeshtha", "Mula", "Revati"],
 }
 
-# Yoni animal + gender. Used for Yoni Porutham.
+# Yoni animal + gender. Used for Yoni Porutham. Genders verified 2026-11-30 against
+# https://www.prokerala.com/astrology/porutham/yoni-porutham.htm (Pooradam female
+# monkey, Thiruvonam male monkey).
 _YONI = {
     "Ashwini": ("Horse", "male"),
     "Bharani": ("Elephant", "male"),
@@ -151,7 +156,7 @@ _SYMBOL = {
     "Mula": "Bunch of roots", "Purva Ashadha": "Fan / winnowing basket",
     "Uttara Ashadha": "Elephant tusk", "Shravana": "Ear",
     "Dhanishta": "Drum", "Shatabhisha": "Empty circle / 100 flowers",
-    "Purva Bhadrapada": "Sword / two-faced man", "Uttara Bhadrapada": "Twins / cot",
+    "Purva Bhadrapada": "Sword / two faced man", "Uttara Bhadrapada": "Twins / cot",
     "Revati": "Fish / drum",
 }
 

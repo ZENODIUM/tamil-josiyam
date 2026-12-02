@@ -8,7 +8,9 @@ from tamil_josiyam.data.nakshatras import nakshatra_from_longitude
 from tamil_josiyam.data.planets import VIMSHOTTARI_SEQUENCE, VIMSHOTTARI_YEARS, VIMSHOTTARI_TOTAL
 from tamil_josiyam.engine.chart import planet_map
 
-SIDEREAL_YEAR_DAYS = 365.2422  # used for dasa lengths (civil approximation of nirayana year)
+# Dasa year = mean tropical (Gregorian-like) year. Software differs here:
+# 365.25 (Julian) and 360 (savana) are also used; the spread is under a day per century.
+DASA_YEAR_DAYS = 365.2422
 
 
 def _offset(lord: str, n: int) -> str:
@@ -17,7 +19,7 @@ def _offset(lord: str, n: int) -> str:
 
 
 def _days(years: float) -> float:
-    return years * SIDEREAL_YEAR_DAYS
+    return years * DASA_YEAR_DAYS
 
 
 def vimshottari_balance(moon_lon: float) -> dict:
@@ -39,7 +41,7 @@ def vimshottari_balance(moon_lon: float) -> dict:
 
 
 def _level_periods(start: datetime, parent_lord: str, parent_years: float, depth: int, max_depth: int):
-    """Generate sub-periods in Vimshottari order starting from parent_lord."""
+    """Generate sub periods in Vimshottari order starting from parent_lord."""
     items = []
     t = start
     for i in range(9):
@@ -71,7 +73,7 @@ def _clip_tree(node: dict, t0: datetime) -> dict | None:
     n = {k: v for k, v in node.items() if k != "children"}
     if n["start"] < t0:
         n["start"] = t0
-        n["years"] = (n["end"] - n["start"]).total_seconds() / (86400.0 * SIDEREAL_YEAR_DAYS)
+        n["years"] = (n["end"] - n["start"]).total_seconds() / (86400.0 * DASA_YEAR_DAYS)
     if "children" in node:
         kids = []
         for ch in node["children"]:
@@ -132,7 +134,7 @@ def build_dasa(chart: dict, levels: int = 4, until_year: int | None = None) -> d
         "system": "Vimshottari",
         "balance": bal,
         "periods": periods,
-        "year_length_days": SIDEREAL_YEAR_DAYS,
+        "year_length_days": DASA_YEAR_DAYS,
         "rule_id": "DASA_VIMSHOTTARI_001",
     }
 

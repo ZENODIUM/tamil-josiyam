@@ -19,7 +19,7 @@ def dignity_of(planet: str, rasi: str, deg_in_sign: float) -> str:
 
     Checking exaltation-sign before the MT band made the whole sign 'exalted'
     (Moon in Taurus never returned moolatrikona). Own-sign remainder after MT
-    in an exaltation sign (Mercury Virgo 20–30°) is own, not exalted.
+    in an exaltation sign (Mercury Virgo 20 to 30°) is own, not exalted.
     """
     info = PLANETS[planet]
     mt = info.get("moolatrikona")
@@ -83,7 +83,7 @@ def compound_relation(nat: str, tmp: str) -> str:
 
 
 def parashari_aspects(from_planet: str, from_house: int, to_house: int) -> bool:
-    """Whole-sign house aspect. Special drishti: Mars 4/8, Jupiter 5/9, Saturn 3/10, all 7."""
+    """Whole sign house aspect. Special drishti: Mars 4/8, Jupiter 5/9, Saturn 3/10, all 7."""
     diff = (to_house - from_house) % 12
     if diff == 0:
         return False

@@ -8,28 +8,30 @@ from __future__ import annotations
 from tamil_josiyam.data.nakshatras import NAKSHATRA_BY_EN
 from tamil_josiyam.data.planets import HOUSE_SIGNIFICATIONS, PLANETS
 from tamil_josiyam.data.rasis import RASI_BY_EN
+from tamil_josiyam.data.rule_names import rule_name
 from tamil_josiyam.data.rules_catalog import RULES
+from tamil_josiyam.data.glossary import EASY
 from tamil_josiyam.engine.dignity import dignity_of
 from tamil_josiyam.engine.pipeline import functional_nature
 
 _RASI_FEEL = {
     "Aries": ("direct and energetic", "நேரடியும் உற்சாகமும்"),
-    "Taurus": ("steady and comfort-loving", "நிலையும் வசதியும் விரும்பும்"),
+    "Taurus": ("steady and comfort loving", "நிலையும் வசதியும் விரும்பும்"),
     "Gemini": ("curious and talkative", "ஆர்வமும் பேச்சும் நிறைந்த"),
-    "Cancer": ("caring and home-centred", "அக்கறையும் வீட்டு உணர்வும்"),
+    "Cancer": ("caring and home centred", "அக்கறையும் வீட்டு உணர்வும்"),
     "Leo": ("warm and proud of your work", "அன்பும் பெருமையும்"),
-    "Virgo": ("careful and detail-minded", "கவனமும் நுணுக்கமும்"),
-    "Libra": ("fair-minded and partnership-oriented", "நடுநிலையும் துணை நாட்டமும்"),
+    "Virgo": ("careful and detail minded", "கவனமும் நுணுக்கமும்"),
+    "Libra": ("fair minded and partnership oriented", "நடுநிலையும் துணை நாட்டமும்"),
     "Scorpio": ("intense and private", "தீவிரமும் தனிமையும்"),
-    "Sagittarius": ("hopeful and meaning-seeking", "நம்பிக்கையும் பொருள் தேடலும்"),
-    "Capricorn": ("responsible and goal-driven", "பொறுப்பும் இலக்கு நாட்டமும்"),
-    "Aquarius": ("independent and idea-driven", "சுதந்திரமும் சிந்தனையும்"),
+    "Sagittarius": ("hopeful and meaning seeking", "நம்பிக்கையும் பொருள் தேடலும்"),
+    "Capricorn": ("responsible and goal driven", "பொறுப்பும் இலக்கு நாட்டமும்"),
+    "Aquarius": ("independent and idea driven", "சுதந்திரமும் சிந்தனையும்"),
     "Pisces": ("sensitive and imaginative", "உணர்வும் கற்பனையும்"),
 }
 
 _GANA_FEEL = {
     "Deva": ("gentler and more idealistic", "மென்மையும் இலட்சியமும்"),
-    "Manushya": ("practical and people-focused", "நடைமுறையும் மக்கள் நாட்டமும்"),
+    "Manushya": ("practical and people focused", "நடைமுறையும் மக்கள் நாட்டமும்"),
     "Rakshasa": ("intense and likes to do things your own way", "தீவிரமும் சுய வழியும்"),
 }
 
@@ -38,10 +40,14 @@ _NATURE_FEEL = {
     "soft": ("gentle and artistic in taste", "மென்மையும் கலை நாட்டமும்"),
     "fixed": ("likes stability and finishing what you start", "நிலையும் முடித்தலும்"),
     "movable": ("restless, likes change and travel of mind", "மாற்றமும் பயண மனமும்"),
-    "sharp": ("piercing, competitive, does not sugar-coat", "கூர்மையும் போட்டியும்"),
+    "sharp": ("piercing, competitive, does not sugar coat", "கூர்மையும் போட்டியும்"),
     "mixed": ("a blend of push and pause", "தள்ளலும் நில்லும் கலந்தது"),
     "dreadful": ("serious when it counts; not a light topic", "முக்கியமான விஷயத்தில் தீவிரம்"),
 }
+
+_GANA_TA = {"Deva": "தேவ", "Manushya": "மனுஷ", "Rakshasa": "ராட்சச"}
+_NATURE_TA = {"light": "லகு", "soft": "மிருது", "fixed": "ஸ்திரம்", "movable": "சரம்",
+              "sharp": "தீக்ஷ்ணம்", "mixed": "மிச்ரம்", "dreadful": "உக்ரம்"}
 
 _DIG_FEEL = {
     "exalted": ("especially comfortable here", "இங்கே மிகவும் வசதி"),
@@ -53,8 +59,8 @@ _DIG_FEEL = {
 }
 
 _EASY_KARAKA = {
-    "Sun": ("being seen, duty, father-figures, leading", "காட்சி, கடமை, தந்தைப் பாத்திரம்"),
-    "Moon": ("feelings, home, mother-figures, the public mood", "உணர்வு, வீடு, தாய் பாத்திரம்"),
+    "Sun": ("being seen, duty, father figures, leading", "காட்சி, கடமை, தந்தைப் பாத்திரம்"),
+    "Moon": ("feelings, home, mother figures, the public mood", "உணர்வு, வீடு, தாய் பாத்திரம்"),
     "Mars": ("courage, drive, land, getting things done", "தைரியம், உந்துதல், நிலம்"),
     "Mercury": ("talk, study, trade, clever work", "பேச்சு, படிப்பு, வியாபாரம்"),
     "Jupiter": ("teachers, faith, children, good counsel", "குரு, நம்பிக்கை, பிள்ளைகள்"),
@@ -95,7 +101,18 @@ def _feel(table: dict, key: str, lang: str) -> str:
 
 def _house_topic(h: int, lang: str) -> str:
     rec = HOUSE_SIGNIFICATIONS.get(h) or {"en": f"house {h}", "ta": f"பாவம் {h}"}
-    return rec["ta"] if lang == "ta" else rec["en"]
+    if lang == "ta":
+        return rec["ta"]
+    return rec["en"][:1].lower() + rec["en"][1:]  # used mid sentence
+
+
+def _day(value, lang: str) -> str:
+    from datetime import datetime
+    try:
+        d = datetime.fromisoformat(str(value)[:19])
+    except ValueError:
+        return str(value)[:10]
+    return d.strftime("%d.%m.%Y") if lang == "ta" else f"{d.day} {d:%b %Y}"
 
 
 def _planet_by(chart: dict, name: str) -> dict:
@@ -116,8 +133,38 @@ def _hard(dig: str, house: int) -> bool:
     return dig == "debilitated" or house in {6, 8, 12}
 
 
+def _born(person: dict) -> tuple[str, str]:
+    from datetime import datetime
+    try:
+        dt = datetime.fromisoformat(str(person.get("dt_local")))
+    except ValueError:
+        return str(person.get("dt_local") or ""), ""
+    return dt.strftime("%d %b %Y").lstrip("0"), dt.strftime("%I:%M %p").lstrip("0")
+
+
+def _who_en(person: dict) -> str:
+    day, tm = _born(person)
+    place = person.get("place") or "the given place"
+    name = (person.get("name") or "").strip()
+    who = f"This reading is for {name}" if name and name.lower() != "you" else "This reading is for you"
+    return f"{who}, born on {day} at {tm} in {place}"
+
+
+def _who_ta(person: dict) -> str:
+    from datetime import datetime
+    try:
+        dt = datetime.fromisoformat(str(person.get("dt_local")))
+        when = dt.strftime("%d.%m.%Y, %H:%M")
+    except ValueError:
+        when = str(person.get("dt_local") or "")
+    name = (person.get("name") or "").strip()
+    who = f"{name} அவர்களின்" if name and name not in ("You", "நீங்கள்") else "உங்கள்"
+    place = (person.get("place") or "").strip()
+    return f"{who} ஜாதகம்: {place + ', ' if place else ''}{when}"
+
+
 def build_portrait(report: dict, lang: str = "en") -> dict:
-    """Return titled sections + one copy-paste plain_text block."""
+    """Return titled sections + one copy paste plain_text block."""
     ta = lang == "ta"
     ch = report["chart"]
     person = ch["person"]
@@ -136,8 +183,7 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
     who = []
     if ta:
         who.append(
-            f"{name} அவர்களின் ஜாதகம் {person.get('place') or ''} — "
-            f"{person.get('dt_local')}. இது பாரம்பரிய வாசிப்பு; அறிவியல் முன்கணிப்பு அல்ல."
+            f"{_who_ta(person)}. இது பாரம்பரிய வாசிப்பு; அறிவியல் முன்கணிப்பு அல்ல."
         )
         who.append(
             f"உங்கள் வெளித் தோற்றம் (லக்னம் / Lagna) {_rs(lagna, lang)}. "
@@ -146,8 +192,8 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         who.append(
             f"உங்கள் மனம் (சந்திரன் / Moon) {_rs(moon_r, lang)}-இல், "
             f"பிறப்பு நட்சத்திரம் {_nk(moon_n, lang)} பாதம் {pada}. "
-            f"கணம் {nak['gana']}: {_feel(_GANA_FEEL, nak['gana'], lang)}. "
-            f"நட்சத்திர இயல்பு ({nak['nature']}): {_feel(_NATURE_FEEL, nak['nature'], lang)}."
+            f"கணம் {_GANA_TA.get(nak['gana'], nak['gana'])}: {_feel(_GANA_FEEL, nak['gana'], lang)}. "
+            f"நட்சத்திர இயல்பு ({_NATURE_TA.get(nak['nature'], nak['nature'])}): {_feel(_NATURE_FEEL, nak['nature'], lang)}."
         )
         who.append(
             f"உள் உந்துதல் (சூரியன் / Sun) {_rs(sun['rasi'], lang)}, "
@@ -155,9 +201,8 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         )
     else:
         who.append(
-            f"This portrait is for {name}, born {person.get('dt_local')} in "
-            f"{person.get('place') or 'the given place'}. It is a traditional reading of the "
-            f"calculated chart — not a medical, legal, or scientific prediction."
+            f"{_who_en(person)}. It is a traditional reading of the "
+            f"calculated chart, not a medical, legal or scientific prediction."
         )
         who.append(
             f"How you come across (Lagna, the rising sign) is {_rs(lagna, lang)}. "
@@ -167,11 +212,11 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
             f"Your mind and mood (Moon) sit in {_rs(moon_r, lang)}. "
             f"Your birth star is {_nk(moon_n, lang)}, quarter (pada) {pada}. "
             f"Gana {nak['gana']} means the mind is often {_feel(_GANA_FEEL, nak['gana'], lang)}. "
-            f"Nakshatra nature “{nak['nature']}” is traditionally {_feel(_NATURE_FEEL, nak['nature'], lang)}."
+            f"The star's nature is “{nak['nature']}”, traditionally read as: {_feel(_NATURE_FEEL, nak['nature'], lang)}."
         )
         who.append(
             f"Your inner drive (Sun) is in {_rs(sun['rasi'], lang)}, "
-            f"in the life-area of house {sun['house_whole_sign']} "
+            f"in the life area of house {sun['house_whole_sign']} "
             f"({_house_topic(sun['house_whole_sign'], lang)})."
         )
 
@@ -219,19 +264,28 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
                     f"Traditional practice says you lean toward {easy}."
                 )
         if _hard(dig, house):
+            hard_house = house in {6, 8, 12}
             if ta:
-                caution.append(
-                    f"{_pl(p['planet'], lang)} சிரம இருக்கை "
-                    f"({_feel(_DIG_FEEL, dig, lang)}, {house}ஆம் பாவம் — "
-                    f"{_house_topic(house, lang)}). இவை ‘தவிர்க்க வேண்டியவை’ அல்ல; "
-                    f"கவனம் தேவைப்படும் தலைப்புகள்."
-                )
+                why = []
+                if dig == "debilitated":
+                    why.append("நீச ராசியில் உள்ளது")
+                if hard_house:
+                    why.append(f"{house}ஆம் பாவத்தில் ({_house_topic(house, lang)}) உள்ளது; "
+                               f"இது கடினமான 6, 8, 12 பாவங்களில் ஒன்று")
+                if _strong(dig, house):
+                    why.append(f"ராசி மட்டும் அதற்கு ஏற்றது ({_feel(_DIG_FEEL, dig, lang)})")
+                caution.append(f"{_pl(p['planet'], lang)} {'; '.join(why)}. இது தீர்ப்பு அல்ல; "
+                               f"கவனம் தேவைப்படும் தலைப்பு.")
             else:
-                caution.append(
-                    f"{_pl(p['planet'], lang)} sits in a tougher seat "
-                    f"({_feel(_DIG_FEEL, dig, lang)}, house {house}: {_house_topic(house, lang)}). "
-                    f"That is not a verdict against you — it is a topic that needs more care."
-                )
+                why = []
+                if dig == "debilitated":
+                    why.append("is in its weakest sign (debilitated)")
+                if hard_house:
+                    why.append(f"sits in house {house} ({_house_topic(house, lang)}), "
+                               f"one of the three harder houses (6, 8 and 12)")
+                note = f", though its sign suits it ({_feel(_DIG_FEEL, dig, lang)})" if _strong(dig, house) else ""
+                caution.append(f"{_pl(p['planet'], lang)} {' and '.join(why)}{note}. "
+                               f"That is not a verdict against you. It is a topic that needs more care.")
         if fun == "functional_benefic" and p["planet"] not in {"Rahu", "Ketu"}:
             if ta:
                 likes.append(
@@ -252,7 +306,7 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         dig = _dignity(lord_p)
         if ta:
             life.append(
-                f"{row['house']}ஆம் பாவம் — {_house_topic(row['house'], lang)}. "
+                f"{row['house']}ஆம் பாவம்: {_house_topic(row['house'], lang)}. "
                 f"அதிபதி {_pl(row['lord'], lang)} {row['lord_house']}ஆம் பாவத்தில் "
                 f"({_feel(_DIG_FEEL, dig, lang)})."
             )
@@ -272,24 +326,24 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         if ta:
             now.append(
                 f"இப்போதைய பெரிய காலம் (மகாதிசை / mahadasha) {_pl(md['lord'], lang)} "
-                f"{str(md['start'])[:10]} முதல் {str(md['end'])[:10]} வரை. "
+                f"{_day(md['start'], lang)} முதல் {_day(md['end'], lang)} வரை. "
                 f"இந்த நேரம் பாரம்பரியத்தில் {easy} வழியாகப் படிக்கப்படும்."
             )
             if ad:
                 now.append(
                     f"உள்ளே நடக்கும் சிறிய காலம் (புக்தி / antardasha) {_pl(ad['lord'], lang)} "
-                    f"{str(ad['start'])[:10]} → {str(ad['end'])[:10]}."
+                    f"{_day(ad['start'], lang)} முதல் {_day(ad['end'], lang)} வரை."
                 )
         else:
             now.append(
                 f"The current long chapter of life (mahadasha) is {_pl(md['lord'], lang)}, "
-                f"from {str(md['start'])[:10]} to {str(md['end'])[:10]}. "
+                f"from {_day(md['start'], lang)} to {_day(md['end'], lang)}. "
                 f"Traditional timing reads this period through {easy}."
             )
             if ad:
                 now.append(
                     f"Inside it, the shorter chapter (antardasha / bhukti) is "
-                    f"{_pl(ad['lord'], lang)}, {str(ad['start'])[:10]} → {str(ad['end'])[:10]}."
+                    f"{_pl(ad['lord'], lang)}, from {_day(ad['start'], lang)} to {_day(ad['end'], lang)}."
                 )
 
     goc = report.get("gochara") or {}
@@ -318,13 +372,10 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         if not y.get("fired") or y.get("cancelled"):
             continue
         rule = RULES.get(y["rule_id"])
-        tell = rule.interpretation if rule else y["rule_id"]
-        if ta:
-            highlights.append(f"{y['rule_id']} பொருந்தியது. பாரம்பரிய வாசிப்பு: {tell}")
-        else:
-            highlights.append(
-                f"{y['rule_id']} is present in this chart. Traditional reading: {tell}"
-            )
+        easy = EASY.get(y["rule_id"])
+        tell = (easy[1] if ta else easy[0]) if easy else (rule.interpretation if rule else "")
+        name = rule_name(y["rule_id"], lang)
+        highlights.append(tell if tell.startswith(name) else f"{name}: {tell}")
     if not highlights:
         highlights.append(
             "இந்தக் கணக்கில் பெரிய யோகக் கொடிகள் சுறுசுறுப்பாக இல்லை."
@@ -342,9 +393,9 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         )
     elif che.get("cancelled"):
         cautions.append(
-            "செவ்வாய் ஒரு திருமண-உணர்திறன் பாவத்தில் இருக்கிறது, ஆனால் இந்த இயந்திரம் ரத்து விதிகளால் அதைச் செயலற்றதாகக் காட்டுகிறது."
+            "செவ்வாய் ஒரு திருமண உணர்திறன் பாவத்தில் இருக்கிறது, ஆனால் இந்த இயந்திரம் ரத்து விதிகளால் அதைச் செயலற்றதாகக் காட்டுகிறது."
             if ta else
-            "Mars sits in a marriage-sensitive house, but this engine’s cancellation rules mark Chevvai as not active."
+            "Mars sits in a marriage sensitive house, but this engine’s cancellation rules mark Chevvai as not active."
         )
     kala = report["doshas"]["kalasarpa"]
     if kala.get("complete"):
@@ -364,12 +415,12 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
     if d9.get("lagna"):
         if ta:
             life.append(
-                f"நவாம்சம் (D9) லக்னம் {_rs(d9['lagna'], lang)} — திருமணம்/உள்ளார்ந்த பலம் பற்றிய இரண்டாம் வரைபடம்; வேறு பிறப்பு நேரம் அல்ல."
+                f"நவாம்சம் (D9) லக்னம் {_rs(d9['lagna'], lang)}, திருமணம்/உள்ளார்ந்த பலம் பற்றிய இரண்டாம் வரைபடம்; வேறு பிறப்பு நேரம் அல்ல."
             )
         else:
             life.append(
-                f"The ninth-division chart (Navamsa / D9) rises in {_rs(d9['lagna'], lang)}. "
-                f"It is read with marriage and inner strength — it is not a second birth time."
+                f"The ninth division chart (Navamsa / D9) rises in {_rs(d9['lagna'], lang)}. "
+                f"It is read with marriage and inner strength. It is not a second birth time."
             )
 
     headings = {
@@ -379,7 +430,7 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         "likes": ("What this chart leans toward", "இந்த ஜாதகம் எதை நோக்கி இழுக்கிறது"),
         "caution": ("What asks for extra care", "கூடுதல் கவனம் தேவை"),
         "now": ("The period you are in", "நீங்கள் இருக்கும் காலம்"),
-        "highlights": ("Traditional highlights (only if the rule fired)", "பாரம்பரிய சிறப்புகள் (விதி பொருந்தினால் மட்டும்)"),
+        "highlights": ("Good combinations found (yogas)", "காணப்பட்ட நல்ல யோகங்கள்"),
         "cautions": ("Matching / dosha screens", "பொருத்தம் / தோஷச் சல்லடை"),
     }
 
@@ -388,7 +439,7 @@ def build_portrait(report: dict, lang: str = "en") -> dict:
         ("personality", personality),
         ("life", life),
         ("likes", likes[:8] or (
-            ["வலுவான கிரகக் கொடிகள் குறைவு — சாதாரண இருக்கைகள் அதிகம்."] if ta
+            ["வலுவான கிரகக் கொடிகள் குறைவு: சாதாரண இருக்கைகள் அதிகம்."] if ta
             else ["Few planets sit in classic ‘strong’ seats; most are ordinary placements."]
         )),
         ("caution", caution[:8] or (

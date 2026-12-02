@@ -1,18 +1,16 @@
-"""Streamlit dropdowns for glossary terms (native HTML details, no Material icons)."""
+"""'What does this word mean?' boxes built from the glossary.
+
+The everyday one-liner comes first; the technical description sits behind a
+second 'More detail' toggle so beginners are not buried in jargon.
+"""
 
 from __future__ import annotations
 
 import streamlit as st
 
-from tamil_josiyam.data.glossary import lookup, localize
+from tamil_josiyam.data.glossary import localize, lookup
 from tamil_josiyam.ui.i18n import t
-
-
-def _esc(s: str) -> str:
-    return (
-        str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
+from tamil_josiyam.ui.plain import esc
 
 
 def term_html(key: str, lang: str, this_chart: str | None = None, expanded: bool = False) -> str:
@@ -21,70 +19,50 @@ def term_html(key: str, lang: str, this_chart: str | None = None, expanded: bool
         return ""
     loc = localize(rec, lang)
     open_attr = " open" if expanded else ""
-    extra = ""
-    if loc.get("easy"):
-        extra += (
-            f'<p class="term-easy"><strong>{_esc(t("everyday_words", lang))}</strong><br>'
-            f"{_esc(loc['easy'])}</p>"
-        )
-    extra += (
-        f"<p><strong>{_esc(t('term_what'))}</strong><br>{_esc(loc['what'])}</p>"
-        f"<p><strong>{_esc(t('term_tells'))}</strong><br>{_esc(loc['tells'])}</p>"
+    easy = loc.get("easy") or loc["what"]
+    body = f'<p class="term-easy">{esc(easy)}</p>'
+    if this_chart:
+        body += f'<p class="term-chart"><strong>{esc(t("in_this_chart", lang))}:</strong> {esc(this_chart)}</p>'
+    more = (
+        f"<p><strong>{esc(t('term_what', lang))}</strong><br>{esc(loc['what'])}</p>"
+        f"<p><strong>{esc(t('term_tells', lang))}</strong><br>{esc(loc['tells'])}</p>"
     )
     if loc["aliases"]:
-        extra += (
-            f'<p class="term-also">{_esc(t("also_called"))}: '
-            f"{_esc(', '.join(str(a) for a in loc['aliases'][:12]))}</p>"
+        more += (
+            f'<p class="term-also">{esc(t("also_called", lang))}: '
+            f"{esc(', '.join(str(a) for a in loc['aliases'][:12]))}</p>"
         )
-    if this_chart:
-        extra += (
-            f"<p><strong>{_esc(t('in_this_chart'))}</strong><br>"
-            f"{_esc(this_chart)}</p>"
-        )
+    body += f'<details class="term-more"><summary>{esc(t("more_detail", lang))}</summary>{more}</details>'
     return (
         f'<details class="term-drop"{open_attr}>'
-        f"<summary>{_esc(loc['label'])} — {_esc(t('term_what_short'))}</summary>"
-        f"{extra}</details>"
+        f"<summary>{esc(loc['label'])}</summary>{body}</details>"
     )
 
 
 _STYLE = """
 <style>
-.term-list { padding: 0.15rem 0.2rem 0.2rem 0.35rem; overflow: visible; }
+.term-list { display: grid; gap: 8px; }
 .term-drop {
-    background: #fffcf7;
-    border: 1px solid #e7d8c4;
-    border-radius: 12px;
-    padding: 0.55rem 1rem 0.65rem 1.05rem;
-    margin: 0.35rem 0.2rem 0.55rem 0.35rem;
-    font-family: "Noto Sans Tamil", "Source Sans 3", "Nirmala UI", sans-serif;
-    color: #1c1917;
-    overflow: visible;
+    background: #ffffff; border-radius: 14px; padding: 0.7rem 1rem;
+    box-shadow: 0 1px 2px rgba(70,50,20,.05), 0 6px 18px -12px rgba(70,50,20,.2);
+    font-family: "Catamaran", "Noto Sans Tamil", "Nirmala UI", sans-serif; color: #1d2327;
 }
-.term-drop summary {
-    cursor: pointer;
-    color: #7c2d12;
-    font-weight: 600;
-    list-style: none;
-    position: relative;
-    padding-left: 1.15rem;
-    line-height: 1.4;
+.term-drop > summary {
+    cursor: pointer; color: #08343d; font-weight: 700; font-size: 1.04rem; list-style: none;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }
-.term-drop summary::-webkit-details-marker { display: none; }
-.term-drop summary::marker { content: ""; }
-.term-drop summary::before {
-    content: "▸";
-    position: absolute;
-    left: 0;
-    top: 0;
-    color: #9a3412;
-    font-weight: 700;
+.term-drop > summary::-webkit-details-marker { display: none; }
+.term-drop > summary::after {
+    content: "+"; color: #c8961e; font-size: 1.4rem; line-height: 1; font-weight: 400; transition: transform .2s;
 }
-.term-drop[open] summary { margin-bottom: 0.45rem; }
-.term-drop[open] summary::before { content: "▾"; }
-.term-drop p { margin: 0.35rem 0; font-weight: 400; font-size: 0.92rem; line-height: 1.5; }
-.term-drop .term-also { color: #57534e; font-size: 0.8rem; }
-.term-drop .term-easy { color: #1c1917; }
+.term-drop[open] > summary::after { transform: rotate(45deg); }
+.term-drop p { margin: 0.45rem 0 0.2rem; font-size: 1rem; line-height: 1.6; }
+.term-drop .term-easy { font-size: 1.04rem; }
+.term-drop .term-chart { background: #fdf6e3; border-radius: 10px; padding: 0.45rem 0.7rem; }
+.term-more { margin-top: 0.35rem; }
+.term-more > summary { cursor: pointer; color: #5a6570; font-size: 0.92rem; }
+.term-more p { color: #3b444b; font-size: 0.95rem; }
+.term-also { color: #5a6570; font-size: 0.88rem !important; }
 </style>
 """
 
@@ -96,7 +74,12 @@ def term_dropdown(key: str, lang: str, this_chart: str | None = None, expanded: 
 
 
 def render_term_list(keys: list[str], lang: str) -> None:
-    chunks = [term_html(k, lang) for k in keys]
-    blob = "".join(c for c in chunks if c)
+    blob = "".join(term_html(k, lang) for k in keys)
     if blob:
         st.html(_STYLE + f'<div class="term-list">{blob}</div>')
+
+
+def words_explained(keys: list[str], lang: str) -> None:
+    """Collapsed 'Words on this page, explained' panel."""
+    with st.expander(t("words_on_page", lang), icon=":material/menu_book:"):
+        render_term_list(keys, lang)

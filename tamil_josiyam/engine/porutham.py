@@ -1,4 +1,4 @@
-"""Versioned Tamil porutham engine (nakshatra matching + full-jathaga extras)."""
+"""Versioned Tamil porutham engine (nakshatra matching + full jathaga extras)."""
 
 from __future__ import annotations
 
@@ -25,12 +25,26 @@ def _dina(bride: str, groom: str, mode: str = "raman_remainder") -> dict:
 
 
 def _gana(b: str, g: str) -> dict:
+    """Tamil gana porutham (prokerala.com/astrology/porutham/gana-porutham.htm).
+
+    Same gana: uttamam. Deva to Manushya either way: madhyamam (match).
+    Groom Rakshasa with Deva/Manushya bride: madhyamam (match).
+    Bride Rakshasa with non-Rakshasa groom: adhamam (no match).
+    Both Rakshasa: the source contradicts itself; treated as a match, flagged.
+    Sources disagree: ClickAstro (Tamil) says Rakshasa never suits Manushya either
+    way, so groom-Rakshasa/bride-Manushya carries a disagreement note.
+    """
     gb, gg = NAKSHATRA_BY_EN[b]["gana"], NAKSHATRA_BY_EN[g]["gana"]
     if gb == gg:
-        return {"bride": gb, "groom": gg, "match": True, "grade": "same"}
+        note = "Both Rakshasa: sources disagree." if gb == "Rakshasa" else None
+        return {"bride": gb, "groom": gg, "match": True, "grade": "same", "note": note}
     if {gb, gg} == {"Deva", "Manushya"}:
         return {"bride": gb, "groom": gg, "match": True, "grade": "deva_manushya"}
-    return {"bride": gb, "groom": gg, "match": False, "grade": "rakshasa_mix"}
+    if gg == "Rakshasa":
+        note = ("ClickAstro: Rakshasa to Manushya is incompatible; Prokerala: madhyamam."
+                if gb == "Manushya" else None)
+        return {"bride": gb, "groom": gg, "match": True, "grade": "groom_rakshasa_madhyamam", "note": note}
+    return {"bride": gb, "groom": gg, "match": False, "grade": "bride_rakshasa_adhamam"}
 
 
 def _mahendra(b: str, g: str) -> dict:
@@ -72,24 +86,25 @@ def _nadi(b: str, g: str) -> dict:
             "note": "Nadi Porutham is a marriage factor, not Nadi Jothidam."}
 
 
-def _rasi(br: str, gr: str, mode: str = "shashtashtama_only") -> dict:
+def _rasi(br: str, gr: str, mode: str = "tamil_2_6_8_12") -> dict:
     """Tamil Rasi Porutham.
 
-    Default: only 6/8 (shashtashtaka) fails. Sama-saptama (7th) is a *match*
-    and is widely called the best rasi pairing (Prokerala, ePanchang, Oneindia Tamil).
-    Variants: `prokerala_6_8_12` also fails 12th; `dwirdwadasa` also fails 2/12.
+    Default (prokerala.com/astrology/porutham/rasi-porutham.htm): groom's rasi
+    1, 3, 4, 5, 7, 9, 10, 11 from the bride's matches; 6/8/12 positions of either
+    partner from the other ("hidden places") fail, i.e. counts 2, 6, 8, 12.
+    Sama-saptama (7th) is the best pairing. Variant `shashtashtama_only` fails 6/8 only.
     """
     c = count_rasis(br, gr)
     c_rev = count_rasis(gr, br)
     shashtashtama = c in {6, 8}
     seventh = c == 7
     dwirdwadasa = c in {2, 12}
-    if mode == "prokerala_6_8_12":
-        fail = c in {6, 8, 12}
-    elif mode == "dwirdwadasa":
+    if mode == "shashtashtama_only":
+        fail = shashtashtama
+    elif mode == "tamil_2_6_8_12":
         fail = shashtashtama or dwirdwadasa
     else:
-        fail = shashtashtama
+        raise ValueError(mode)
     grade = "sama_saptama" if seventh else ("dosha" if fail else "ok")
     return {
         "count_from_bride": c,
@@ -102,7 +117,7 @@ def _rasi(br: str, gr: str, mode: str = "shashtashtama_only") -> dict:
         "grade": grade,
         "mode": mode,
         "gate": shashtashtama,
-        "note": "7th (sama-saptama) is a match; 6/8 is the dosha. 12th and 2/12 are variants, not the default fail set.",
+        "note": "7th (sama-saptama) is the best match; 6/8 (shashtashtama) and 2/12 fail by default. Some families accept 2/12 (variant shashtashtama_only).",
     }
 
 
@@ -117,13 +132,13 @@ def _adhipathi(br: str, gr: str) -> dict:
     return {"lords": [lb, lg], "match": True, "relation": "neutral_or_mixed"}
 
 
-def _vasya(br: str, gr: str, table: str = "raman") -> dict:
+def _vasya(br: str, gr: str, table: str = "tamil") -> dict:
     src = TAMIL_VASYA if table == "tamil" else RAMAN_VASYA
     ok = gr in src.get(br, []) or br in src.get(gr, []) or br == gr
     return {
         "match": ok,
         "table": "tamil_vasya" if table == "tamil" else "raman_vasya",
-        "variant_note": "Tamil/Prokerala vasya differs on Libra (Virgo) and Scorpio (Virgo). Default is Raman.",
+        "variant_note": "Tamil (Prokerala) vasya is the default; the Raman table differs on Libra and Scorpio (Virgo).",
     }
 
 
@@ -134,8 +149,8 @@ def match_porutham(
     groom_rasi: str | None = None,
     schema: str = "tamil_10_standard_v1",
     dina_mode: str = "raman_remainder",
-    rasi_mode: str = "shashtashtama_only",
-    vasya_table: str = "raman",
+    rasi_mode: str = "tamil_2_6_8_12",
+    vasya_table: str = "tamil",
     profile: str = "marriage",
     bride_chart: dict | None = None,
     groom_chart: dict | None = None,

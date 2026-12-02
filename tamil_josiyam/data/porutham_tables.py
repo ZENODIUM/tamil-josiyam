@@ -2,7 +2,7 @@
 
 Schema `tamil_10_standard_v1` is the common 10-factor Tamil list.
 Schema `extended_12_v1` adds Nadi + Dasa-sandhi flag as extra scored rows
-(Nadi is marriage-matching only — not Nadi Jothidam).
+(Nadi is marriage-matching only, not Nadi Jothidam).
 
 Sources compared (≥10):
 1. B.V. Raman, Muhurtha / marriage-compatibility chapters
@@ -43,9 +43,12 @@ DINA_COUNTS_TAMIL_EXTRA = {2, 4, 6, 8, 9, 11, 13, 15, 18, 20, 24, 26}
 
 MAHENDRA_COUNTS = {4, 7, 10, 13, 16, 19, 22, 25}
 
-# Sthree Deergha: groom's star beyond 9th from bride (Raman majority);
-# some authorities use 7. Default 9, variant 7 stored.
-STHREE_DEERGHA_MIN_DEFAULT = 10  # "beyond the 9th" => count >= 10
+# Sthree Deergha: count from bride's star to groom's star must EXCEED 13
+# ("If the boys star counted from girl star exceeds 13, there is Stree Deergha
+# Porutham" — prokerala.com/astrology/porutham/stree-deerga-porutham.htm, 2026-11-30).
+# "Beyond the 9th" (count >= 10) is kept as an unverified variant.
+STHREE_DEERGHA_MIN_DEFAULT = 14
+STHREE_DEERGHA_MIN_VARIANT_BEYOND_9 = 10
 
 # Vasya — two tables. Raman (North/common computational) vs Tamil rasi-vasya.
 # Default for tamil_10_standard_v1: RAMAN_VASYA (computational). Tamil rasi-vasya
@@ -65,8 +68,10 @@ RAMAN_VASYA = {
     "Pisces": ["Capricorn"],
 }
 
-# Prokerala / ePanchang / MarriageLife Tamil cluster (2026-09-15).
-# Differs from Raman on Libra (no Virgo) and Scorpio (adds Virgo).
+# Tamil rasi-vasya (default). Verified 2026-11-30 against
+# prokerala.com/astrology/porutham/vasya-porutham.htm: Libra → Capricorn only,
+# Scorpio → Cancer, Virgo. The page lists are not symmetric and do not say which
+# side is checked; the engine accepts the pair if either side lists the other.
 TAMIL_VASYA = {
     "Aries": ["Leo", "Scorpio"],
     "Taurus": ["Cancer", "Libra"],

@@ -1,1 +1,1 @@
-"""UI package — Streamlit i18n and theme helpers."""
+"""UI package: Streamlit i18n and theme helpers."""

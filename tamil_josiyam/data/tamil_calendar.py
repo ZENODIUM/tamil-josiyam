@@ -77,6 +77,19 @@ KARANA_FIXED_KRISHNA15 = ["Shakuni", "Chatushpada", "Naga"]  # last three of dar
 KARANA_FIXED_SHUKLA1 = ["Kimstughna"]  # first of bright fortnight
 VISHTI_BHADRA = "Vishti"
 
+# Tamil names as printed in Tamil panchangams.
+YOGA_TAMIL = dict(zip(YOGA_NAMES, [
+    "விஷ்கம்பம்", "ப்ரீதி", "ஆயுஷ்மான்", "சௌபாக்கியம்", "சோபனம்", "அதிகண்டம்",
+    "சுகர்மம்", "திருதி", "சூலம்", "கண்டம்", "விருத்தி", "துருவம்", "வியாகாதம்",
+    "ஹர்ஷணம்", "வஜ்ரம்", "சித்தி", "வியதீபாதம்", "வரியான்", "பரிகம்", "சிவம்",
+    "சித்தம்", "சாத்தியம்", "சுபம்", "சுக்லம்", "பிரம்மம்", "ஐந்திரம்", "வைதிருதி",
+]))
+KARANA_TAMIL = {
+    "Bava": "பவம்", "Balava": "பாலவம்", "Kaulava": "கௌலவம்", "Taitila": "தைதுலம்",
+    "Garija": "கரசை", "Vanija": "வணிசை", "Vishti": "பத்திரை (விஷ்டி)", "Shakuni": "சகுனி",
+    "Chatushpada": "சதுஷ்பாதம்", "Naga": "நாகவம்", "Kimstughna": "கிம்ஸ்துக்னம்",
+}
+
 # Daylight eighths (1-indexed). Sources: Drik Panchang, PanchangTime, Tamil panchangam.
 RAHU_KALAM_PART = {6: 8, 0: 2, 1: 7, 2: 5, 3: 6, 4: 4, 5: 3}  # weekday() -> part
 YAMAGANDAM_PART = {6: 5, 0: 4, 1: 3, 2: 2, 3: 1, 4: 7, 5: 6}
@@ -95,7 +108,7 @@ CULTURAL_MONTH_NOTES = {
     },
     "Panguni": {
         "label": "cultural_convention",
-        "text_en": "Panguni Uthiram is a preferred marriage/divine-wedding festival period in many Tamil traditions.",
+        "text_en": "Panguni Uthiram is a preferred marriage/divine wedding festival period in many Tamil traditions.",
         "text_ta": "பங்குனி உத்திரம் திருமண/திருக் கல்யாணத்திற்கு உகந்த நாளாகக் கொண்டாடப்படுகிறது.",
     },
     "Karthigai": {

@@ -1,4 +1,4 @@
-"""Dosha detection with cancellation. Schools disagree — UI must say so."""
+"""Dosha detection with cancellation. Schools disagree. UI must say so."""
 
 from __future__ import annotations
 
@@ -9,15 +9,20 @@ from tamil_josiyam.engine.chart import planet_map
 from tamil_josiyam.engine.dignity import parashari_aspects, dignity_of
 from tamil_josiyam.schema import RuleFiring
 
-KUJA_HOUSES_INCL_2 = {1, 2, 4, 7, 8, 12}
-KUJA_HOUSES_SKIP_2 = {1, 4, 7, 8, 12}
+# Tamil Chevvai dosham: Mars in 1, 2, 4, 7, 8, 12 from lagna, Moon or Venus
+# (astrology.tamilcube.com/porutham, 2026-11-30). Prokerala's manglik page lists
+# 2, 4, 7, 8, 12 only; North-Indian Manglik lists drop the 2nd.
+KUJA_HOUSES_TAMIL = {1, 2, 4, 7, 8, 12}
+KUJA_HOUSES_PROKERALA = {2, 4, 7, 8, 12}
+KUJA_HOUSES_NORTH = {1, 4, 7, 8, 12}
 TRUE_PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
 
 
 def detect_chevvai(chart: dict, include_2nd: bool = True) -> dict:
+    """include_2nd=True: Tamil list {1,2,4,7,8,12}; False: North-Indian {1,4,7,8,12}."""
     pm = planet_map(chart)
     mars = pm["Mars"]
-    houses = KUJA_HOUSES_INCL_2 if include_2nd else KUJA_HOUSES_SKIP_2
+    houses = KUJA_HOUSES_TAMIL if include_2nd else KUJA_HOUSES_NORTH
     from_lagna = mars["house_whole_sign"] in houses
     moon_h = pm["Moon"]["house_whole_sign"]
     from_moon = ((mars["house_whole_sign"] - moon_h) % 12 + 1) in houses
@@ -46,7 +51,7 @@ def detect_chevvai(chart: dict, include_2nd: bool = True) -> dict:
     if mars["house_whole_sign"] in jc and mars["rasi"] in jc[mars["house_whole_sign"]]:
         bhangas.append({
             "id": "BHANGA_KUJA_JATAKA_CHANDRIKA",
-            "text": f"Jataka Chandrika sign-house cancel: Mars {mars['rasi']} in house {mars['house_whole_sign']}",
+            "text": f"Jataka Chandrika sign house cancel: Mars {mars['rasi']} in house {mars['house_whole_sign']}",
         })
 
     present = from_lagna
@@ -68,7 +73,7 @@ def detect_chevvai(chart: dict, include_2nd: bool = True) -> dict:
             {"from_lagna": from_lagna, "from_moon": from_moon, "from_venus": from_venus, "bhangas": bhangas},
             cancelled=cancelled,
             cancellation_rule_id=bhangas[0]["id"] if bhangas else None,
-            caveats=["Age-28 cancellation is folk, not classical — not applied."],
+            caveats=["Age-28 cancellation is folk, not classical: not applied."],
         ),
     }
 

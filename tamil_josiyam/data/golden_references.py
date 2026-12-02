@@ -30,7 +30,7 @@ GOLDEN_CHARTS = [
             "venus": "Cancer",
         },
         "sources": [
-            "Multiple published Lahiri India-independence charts (Taurus lagna, Cancer stellium)",
+            "Multiple published Lahiri India independence charts (Taurus lagna, Cancer stellium)",
             "Engine verification 2026-09-15: lagna ~7.80° Taurus",
         ],
         "tier": 2,
@@ -49,7 +49,6 @@ GOLDEN_CHARTS = [
             "moon_rasi": "Sagittarius",
             "moon_nakshatra": "Uttara Ashadha",
             "moon_pada": 1,
-            "namakaranam_latin": "Be",
             "sav_total": 337,
         },
         "sources": ["Internal golden after DE421 + Lahiri polynomial; UI-verified 2026-09-15"],
@@ -78,7 +77,7 @@ GOLDEN_PANCHANGAM = [
             "karana_in": ["Taitila", "Kaulava"],
         },
         "sources": [
-            "Drik Panchang day-panchang Chennai 14 Apr 2024 (geoname 1264527), accessed 2026-09-15",
+            "Drik Panchang day panchang Chennai 14 Apr 2024 (geoname 1264527), accessed 2026-09-15",
         ],
         "tier": 2,
     },

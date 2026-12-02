@@ -1,1 +1,1 @@
-"""Canonical tables. Nothing here is LLM-recalled at runtime."""
+"""Canonical tables. Nothing here is LLM recalled at runtime."""

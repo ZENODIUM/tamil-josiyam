@@ -60,7 +60,7 @@ PLANETS = {
         "exaltation_deg": 3.0,
         "debilitation_sign": "Scorpio",
         "debilitation_deg": 3.0,
-        "moolatrikona": ("Taurus", 4.0, 20.0),
+        "moolatrikona": ("Taurus", 3.0, 30.0),  # BPHS ch.3 v.51-54 (Santhanam tr., archive.org): after the first 3° of exaltation, the rest
         "aspects": [7],
         "naisargika_bala_virupa": 51.43,
         "dig_bala_house": 4,
@@ -106,7 +106,7 @@ PLANETS = {
         "exaltation_deg": 15.0,
         "debilitation_sign": "Pisces",
         "debilitation_deg": 15.0,
-        "moolatrikona": ("Virgo", 16.0, 20.0),
+        "moolatrikona": ("Virgo", 15.0, 20.0),  # BPHS ch.3 v.51-54 (Santhanam tr., archive.org): 0-15 exaltation, 15-20 MT, 20-30 own
         "aspects": [7],
         "naisargika_bala_virupa": 25.71,
         "dig_bala_house": 1,
@@ -291,7 +291,7 @@ HOUSE_SIGNIFICATIONS = {
     2: {"en": "Wealth, family, speech, food", "ta": "செல்வம், குடும்பம், பேச்சு, உணவு"},
     3: {"en": "Courage, siblings, communication, skills", "ta": "தைரியம், சகோதரர், தொடர்பு"},
     4: {"en": "Mother, home, property, education, emotional foundation", "ta": "தாய், வீடு, சொத்து, கல்வி"},
-    5: {"en": "Intelligence, children, creativity, romance, past-life merit", "ta": "புத்தி, பிள்ளைகள், புண்ணியம்"},
+    5: {"en": "Intelligence, children, creativity, romance, past life merit", "ta": "புத்தி, பிள்ளைகள், புண்ணியம்"},
     6: {"en": "Disease, debts, enemies, competition, service", "ta": "நோய், கடன், எதிரி, சேவை"},
     7: {"en": "Marriage, spouse, partnerships", "ta": "திருமணம், துணை, கூட்டாண்மை"},
     8: {"en": "Longevity, transformations, inheritance, hidden matters", "ta": "ஆயுள், மாற்றம், மறைவானவை"},

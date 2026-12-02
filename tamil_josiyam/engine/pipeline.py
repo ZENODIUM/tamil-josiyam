@@ -12,15 +12,7 @@ from tamil_josiyam.engine.yoga import detect_yogas
 from tamil_josiyam.engine.dosha import detect_doshas
 from tamil_josiyam.engine.panchangam import compute_panchangam
 from tamil_josiyam.engine.gochara import current_transits
-from tamil_josiyam.engine.ashtakavarga import compute_ashtakavarga
-from tamil_josiyam.engine.shadbala import shadbala
-from tamil_josiyam.engine.jaimini import chara_karakas, bhava_arudhas
-from tamil_josiyam.engine.panchapakshi import birth_bird, daily_table
 from tamil_josiyam.engine.explainer import explain_firings, DISCLAIMER_EN, DISCLAIMER_TA
-from tamil_josiyam.data.namakaranam import syllables_for
-from tamil_josiyam.data.nakshatras import NAKSHATRA_BY_EN
-from tamil_josiyam.data.remedies import NAVAGRAHA_GRAPH, GEMSTONE_CAVEAT
-from tamil_josiyam.engine.dignity import dignity_of
 from tamil_josiyam.data.planets import PLANETS, SIGN_LORDS
 from tamil_josiyam.data.rasis import RASIS
 
@@ -38,32 +30,6 @@ def functional_nature(lagna: str, planet: str) -> str:
     if any(h in {6, 8, 12} for h in houses) and not any(h in {1, 5, 9} for h in houses):
         return "functional_malefic"
     return "mixed"
-
-
-def gemstone_advice(chart: dict) -> list[dict]:
-    out = []
-    lagna = chart["lagna"]["rasi"]
-    for p in chart["planets"]:
-        if p["planet"] in {"Rahu", "Ketu"}:
-            nature = "shadow"
-        else:
-            nature = functional_nature(lagna, p["planet"])
-        dig = dignity_of(p["planet"], p["rasi"], p["degree_in_sign"]) if p["planet"] not in {"Rahu", "Ketu"} else "n/a"
-        weak = dig in {"debilitated"} or p["house_whole_sign"] in {6, 8, 12}
-        suggest = nature == "functional_benefic" and weak
-        rec = NAVAGRAHA_GRAPH[p["planet"]]
-        out.append({
-            "planet": p["planet"],
-            "functional": nature,
-            "dignity": dig,
-            "suggest_gem": suggest,
-            "gem": rec["gem"] if suggest else None,
-            "temple": rec["temple"],
-            "rule_id": rec["rule_id"],
-            "reason": "Functional benefic and weak — optional traditional gem. Costly purchase is a personal choice."
-            if suggest else "No gemstone suggested (not a functional benefic, or not weak, or shadow graha).",
-        })
-    return out
 
 
 def full_report(
@@ -90,16 +56,6 @@ def full_report(
     doshas = detect_doshas(chart)
     panch = compute_panchangam(dt_local, tz_name, lat, lon, ayanamsa_mode)
     gochara = current_transits(chart)
-    asht = compute_ashtakavarga(chart)
-    bala = shadbala(chart)
-    jaim = {"karakas": chara_karakas(chart), "arudha": bhava_arudhas(chart)}
-    moon_nak = chart["moon_nakshatra"]
-    paksha = panch["tithi"]["paksha"]
-    bird = birth_bird(moon_nak, paksha)
-    pakshi = daily_table(dt_local, tz_name, lat, lon, bird["id"])
-    nak_idx = NAKSHATRA_BY_EN[moon_nak]["index"]
-    naming = syllables_for(nak_idx, chart["moon_pada"])
-    gems = gemstone_advice(chart)
     yoga_explain = explain_firings([y.__dict__ for y in yogas], lang)
     return {
         "disclaimer_en": DISCLAIMER_EN,
@@ -122,10 +78,4 @@ def full_report(
         },
         "panchangam": panch,
         "gochara": gochara,
-        "ashtakavarga": asht,
-        "shadbala": bala,
-        "jaimini": jaim,
-        "panchapakshi": {"bird": bird, "today": pakshi},
-        "namakaranam": naming,
-        "pariharam": {"gemstones": gems, "caveat": GEMSTONE_CAVEAT, "graph": NAVAGRAHA_GRAPH},
     }

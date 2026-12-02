@@ -24,8 +24,8 @@ _DIG_EASY = {
 }
 
 _TOPIC = {
-    "Sun": ("being seen, duty, and father-figures", "காட்சி, கடமை, தந்தை"),
-    "Moon": ("feelings, home, and mother-figures", "உணர்வு, வீடு, தாய்"),
+    "Sun": ("being seen, duty, and father figures", "காட்சி, கடமை, தந்தை"),
+    "Moon": ("feelings, home, and mother figures", "உணர்வு, வீடு, தாய்"),
     "Mars": ("courage, drive, and getting things done", "தைரியம், உந்துதல்"),
     "Mercury": ("talk, study, and clever work", "பேச்சு, படிப்பு"),
     "Jupiter": ("teachers, faith, and good counsel", "குரு, நம்பிக்கை"),
@@ -88,7 +88,7 @@ def placement_says(planet: str, rasi: str, house: int, dignity: str, lang: str) 
             f"பாரம்பரியத்தில் {p} {topic} பற்றிப் பேசும்."
         )
     return (
-        f"{p} sits in {r}. That is the life-area of {htxt} (house {house}). "
+        f"{p} sits in {r}. That is the life area of {htxt} (house {house}). "
         f"Here this planet is {seat}. Traditional reading uses {p} to talk about {topic}."
     )
 
@@ -101,11 +101,11 @@ def nakshatra_says(name: str, pada: int, lang: str) -> str:
         return (
             f"பிறப்பு நட்சத்திரம் {label}, பாதம் {pada} "
             f"(நான்கில் ஒரு கால்). இதன் அதிபதி {lord}. "
-            f"கணம் {n['gana']} — மன இயல்புக்கான பழைய குறி. "
+            f"கணம் {n['gana']}, மன இயல்புக்கான பழைய குறி. "
             f"குறியீடு: {n['symbol']}."
         )
     return (
-        f"Birth star {label}, quarter {pada} of 4. Its period-lord is {lord}. "
+        f"Birth star {label}, quarter {pada} of 4. Its period lord is {lord}. "
         f"Gana {n['gana']} is an old temperament tag used in matching. "
         f"The star’s symbol is {n['symbol']}."
     )
@@ -114,13 +114,13 @@ def nakshatra_says(name: str, pada: int, lang: str) -> str:
 def lagna_says(rasi: str, dms: str, lang: str) -> str:
     if lang == "ta":
         return (
-            f"லக்னம் (எழுச்சி ராசி) {rasi_label(rasi, lang)} — "
+            f"லக்னம் (எழுச்சி ராசி) {rasi_label(rasi, lang)}: "
             f"பிறந்த நேரத்தில் கிழக்கில் உதித்த ராசி ({dms}). "
             f"இது ‘நீங்கள் எப்படித் தெரிகிறீர்கள் / வாழ்க்கை எங்கிருந்து எண்ணப்படுகிறது’."
         )
     return (
         f"Lagna (rising sign) is {rasi_label(rasi, lang)} at {dms}. "
-        f"That is the sign that was coming up in the east at birth — "
+        f"That is the sign that was coming up in the east at birth: "
         f"how you come across, and where house 1 starts."
     )
 
@@ -163,13 +163,13 @@ def house_lord_says(row: dict, lang: str) -> str:
     sig = row["signification_ta"] if lang == "ta" else row["signification_en"]
     if lang == "ta":
         return (
-            f"{row['house']}ஆம் பாவம் — {sig}. இந்தப் பகுதி "
+            f"{row['house']}ஆம் பாவம்: {sig}. இந்தப் பகுதி "
             f"{rasi_label(row['rasi'], lang)} ராசியில் நிற்கிறது. "
             f"அதை நடத்தும் கிரகம் {planet_label(row['lord'], lang)}, "
             f"இப்போது {row['lord_house']}ஆம் பாவத்தில்."
         )
     return (
-        f"House {row['house']} is the life-area of {sig}. "
+        f"House {row['house']} is the life area of {sig}. "
         f"That area sits in {rasi_label(row['rasi'], lang)}. "
         f"Its manager is {planet_label(row['lord'], lang)}, currently in house {row['lord_house']}."
     )

@@ -1,4 +1,4 @@
-"""Yoga detection with cancellation (spec §3.6). Whole-sign Parashari."""
+"""Yoga detection with cancellation (spec §3.6). Whole sign Parashari."""
 
 from __future__ import annotations
 

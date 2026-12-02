@@ -5,6 +5,9 @@
 skyfield>=1.49
 jplephem>=2.21
 numpy>=1.26
-streamlit>=1.32
+streamlit>=1.58  # tested on 1.58 (segmented_control, metric delta_arrow)
 tzdata>=2024.1
+timezonefinder>=6.5  # time zone for typed map coordinates (offline)
 pytest>=8.0
+fpdf2>=2.8  # PDF reports
+uharfbuzz>=0.39  # Tamil text shaping in the PDF (fonts: Noto, SIL OFL 1.1)

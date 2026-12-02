@@ -1,8 +1,9 @@
-"""Panchangam + Tamil solar calendar layer (sunrise-anchored)."""
+"""Panchangam + Tamil solar calendar layer (sunrise anchored)."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from tamil_josiyam.data.nakshatras import nakshatra_from_longitude, NAKSHATRA_SPAN
 from tamil_josiyam.data.rasis import rasi_from_longitude, TAMIL_SOLAR_MONTHS
@@ -12,7 +13,7 @@ from tamil_josiyam.data.tamil_calendar import (
     samvatsara_for_tamil_year_start, VISHTI_BHADRA, KARANA_SEQUENCE,
     KARANA_FIXED_KRISHNA15, KARANA_FIXED_SHUKLA1, SEASONS,
 )
-from tamil_josiyam.engine.ephemeris import compute_positions, local_to_utc, sunrise_sunset, lahiri_ayanamsa, julian_tt
+from tamil_josiyam.engine.ephemeris import compute_positions, local_to_utc, sunrise_sunset, sidereal_sun_moon
 
 
 def _tithi_index(sun: float, moon: float) -> tuple[int, float, str]:
@@ -35,7 +36,7 @@ def _yoga_index(sun: float, moon: float) -> int:
 
 
 def _karana(idx: int, elong: float) -> str:
-    """Half-tithi karana. 60 karanas in a lunar month."""
+    """Half tithi karana. 60 karanas in a lunar month."""
     half = int(elong / 6.0)  # 0-59
     if half == 0:
         return KARANA_FIXED_SHUKLA1[0]
@@ -48,6 +49,53 @@ def _eighth_window(sunrise: datetime, sunset: datetime, part_1idx: int) -> tuple
     span = (sunset - sunrise) / 8
     start = sunrise + span * (part_1idx - 1)
     return start, start + span
+
+
+def sankranti_moment(target_rasi_index: int, near_utc: datetime, ayanamsa_mode: str = "lahiri") -> datetime:
+    """UTC moment the sidereal Sun enters `target_rasi_index`, searched in the 40 days before `near_utc`."""
+    target = target_rasi_index * 30.0
+
+    def offset(t: datetime) -> float:
+        return ((sidereal_sun_moon(t, ayanamsa_mode)[0] - target + 180.0) % 360.0) - 180.0
+
+    lo, hi = near_utc - timedelta(days=40), near_utc
+    for _ in range(45):  # ~0.1 s resolution
+        mid = lo + (hi - lo) / 2
+        if offset(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def _sunset_local(d: date, tz_name: str, lat: float, lon: float) -> datetime:
+    ss = sunrise_sunset(datetime(d.year, d.month, d.day), lat, lon, tz_name)
+    return ss["sunset"] or datetime.combine(d, time(18, 0), tzinfo=ZoneInfo(tz_name))
+
+
+def tamil_solar_date(d: date, tz_name: str, lat: float, lon: float, ayanamsa_mode: str = "lahiri") -> dict:
+    """Tamil solar month and day for civil date `d`.
+
+    Tamil rule: a month starts on the civil day whose sunset follows the sankranti
+    (sankranti before sunset → that day is day 1; after sunset → the next day).
+    Checked against Drik Panchang: Thai 1 = 15 Jan 2024 (sankranti 02:54),
+    Chithirai 1 = 14 Apr 2024 (sankranti 21:15 on 13 Apr).
+    """
+    sunset = _sunset_local(d, tz_name, lat, lon)
+    sun_at_sunset = sidereal_sun_moon(sunset.astimezone(timezone.utc), ayanamsa_mode)[0]
+    rasi_idx = int(sun_at_sunset // 30) % 12
+    entry_utc = sankranti_moment(rasi_idx, sunset.astimezone(timezone.utc), ayanamsa_mode)
+    entry_local = entry_utc.astimezone(ZoneInfo(tz_name))
+    start = entry_local.date()
+    if entry_local > _sunset_local(start, tz_name, lat, lon):
+        start += timedelta(days=1)
+    return {
+        "rasi_index": rasi_idx,
+        "month": TAMIL_SOLAR_MONTHS[rasi_idx],
+        "day": (d - start).days + 1,
+        "month_start": start.isoformat(),
+        "sankranti_local": entry_local.isoformat(sep=" ", timespec="minutes"),
+    }
 
 
 def abhijit_muhurta(sunrise: datetime, sunset: datetime) -> tuple[datetime, datetime]:
@@ -72,7 +120,7 @@ def compute_panchangam(
         # polar / failed: fall back to 06:00-18:00 local
         sunrise = dt_local.replace(hour=6, minute=0, second=0, microsecond=0)
         sunset = dt_local.replace(hour=18, minute=0, second=0, microsecond=0)
-        note = "Sunrise/sunset lookup failed; 06:00–18:00 civil fallback used."
+        note = "Sunrise/sunset lookup failed; 06:00 to 18:00 civil fallback used."
     else:
         note = None
         sunrise = sunrise.replace(tzinfo=None) if False else sunrise
@@ -94,18 +142,19 @@ def compute_panchangam(
     yoga_i = _yoga_index(sun, moon)
     nak = nakshatra_from_longitude(moon)
     sun_rasi = rasi_from_longitude(sun)
-    month = next(m for m in TAMIL_SOLAR_MONTHS if m["rasi"] == sun_rasi["en"])
+    tamil_date = tamil_solar_date(dt_local.date(), tz_name, lat, lon, ayanamsa_mode)
+    month = tamil_date["month"]
+    month_idx = tamil_date["rasi_index"]
 
-    # Tamil year = Gregorian year of the last Chithirai (Sun entering Aries).
-    if sun_rasi["index"] >= 9:  # Makara–Meena: still the previous Puthandu
-        puthandu_year = dt_local.year - 1
-    elif dt_local.month < 4:
+    # Tamil year = Gregorian year of the last Chithirai 1. Jan–Apr dates before
+    # Chithirai (Margazhi tail, Thai, Maasi, Panguni) belong to the previous year.
+    if dt_local.month < 4 or (dt_local.month == 4 and month_idx != 0):
         puthandu_year = dt_local.year - 1
     else:
         puthandu_year = dt_local.year
 
     sam = samvatsara_for_tamil_year_start(puthandu_year)
-    uttara = sun_rasi["index"] in {9, 10, 11, 0, 1, 2}  # Makara to Mithuna
+    uttara = month_idx in {9, 10, 11, 0, 1, 2}  # Thai to Aani (Makara to Mithuna)
 
     wd = (sunrise or dt_local).weekday() if sunrise else dt_local.weekday()
     if sunrise and sunset:
@@ -151,6 +200,9 @@ def compute_panchangam(
         "yoga": {"name": yoga_name, "inauspicious": yoga_name in INAUSPICIOUS_YOGAS},
         "karana": {"name": karana, "vishti": karana == VISHTI_BHADRA},
         "tamil_month": month,
+        "tamil_day": tamil_date["day"],
+        "tamil_month_start": tamil_date["month_start"],
+        "sankranti_local": tamil_date["sankranti_local"],
         "tamil_year": sam,
         "puthandu_year": puthandu_year,
         "ayana": "Uttarayana" if uttara else "Dakshinayana",
@@ -170,5 +222,5 @@ def compute_panchangam(
         )[0] + 1,
         "anchored_at": "sunrise",
         "note": note,
-        "rule_ids": ["PANCHANGA_TITHI_001", "MUHURTHA_RAHUKALAM_001"],
+        "rule_ids": ["PANCHANGA_TITHI_001", "MUHURTHA_RAHUKALAM_001", "TAMIL_MONTH_SANKRANTI_001"],
     }

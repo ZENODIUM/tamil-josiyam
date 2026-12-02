@@ -1,468 +1,565 @@
-"""Brand tokens and Streamlit chrome. Colors stay in one cream–terracotta family."""
+"""Brand tokens and Streamlit chrome.
+
+Palette is taken from a Kanchipuram silk saree: peacock teal body, zari gold
+accents and border, kumkum maroon kept for warnings, on a very light teal ground
+with a faint pulli kolam dot grid. Every color used by the CSS and by viz/charts.py lives here.
+
+Look: soft paper panels with a shadow instead of outlined boxes, Catamaran for
+reading and Noto Serif Tamil for headings (the feel of a printed almanac).
+"""
 
 from __future__ import annotations
 
-# Paper / ink / brand — used by CSS and by SVG palettes in viz/charts.py
-PAPER = "#f7f1e6"
-PAPER_RAISED = "#fffcf7"
-INK = "#1c1917"
-MUTED = "#57534e"
-LINE = "#e7d8c4"
-BRAND = "#9a3412"
-BRAND_DEEP = "#7c2d12"
-GOLD = "#b45309"
-SAGE = "#0f766e"
-OK = "#166534"
-BAD = "#9f1239"
+PAPER = "#eff6f5"          # very light peacock teal
+PAPER_RAISED = "#ffffff"
+PAPER_TINT = "#e0eeeb"     # teal kolam tint
+INK = "#1d2327"
+MUTED = "#5a6570"
+LINE = "#cfe2de"
+PEACOCK = "#0d4f5c"
+PEACOCK_DEEP = "#08343d"
+PEACOCK_SOFT = "#e3eff0"
+MAROON = "#8c1d2f"
+MAROON_DEEP = "#6b1323"
+GOLD = "#c8961e"
+GOLD_TEXT = "#94690c"
+GOLD_SOFT = "#f7ecd0"
+OK = "#2f7a4b"
+OK_SOFT = "#e5f2e9"
+BAD = "#b0302a"
+BAD_SOFT = "#f8e4e1"
 
-LOGO_SVG = """<svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
-  <circle cx="24" cy="24" r="22" fill="none" stroke="#9a3412" stroke-width="1.6"/>
-  <circle cx="24" cy="24" r="6.5" fill="#9a3412"/>
-  <circle cx="24" cy="8" r="3.2" fill="#b45309"/>
-  <circle cx="24" cy="40" r="3.2" fill="#b45309"/>
-  <circle cx="8" cy="24" r="3.2" fill="#b45309"/>
-  <circle cx="40" cy="24" r="3.2" fill="#b45309"/>
-  <path d="M24 11.5 L27.2 20.8 L24 18.6 L20.8 20.8 Z" fill="#f7f1e6"/>
-  <path d="M24 36.5 L20.8 27.2 L24 29.4 L27.2 27.2 Z" fill="#f7f1e6"/>
-  <path d="M11.5 24 L20.8 20.8 L18.6 24 L20.8 27.2 Z" fill="#f7f1e6"/>
-  <path d="M36.5 24 L27.2 27.2 L29.4 24 L27.2 20.8 Z" fill="#f7f1e6"/>
+# Older names kept for callers (icons.py, tests).
+BRAND = MAROON
+BRAND_DEEP = MAROON_DEEP
+SAGE = PEACOCK
+
+LOGO_SVG = f"""<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="30" fill="{PEACOCK_DEEP}" stroke="{GOLD}" stroke-width="2"/>
+  <g fill="none" stroke="{GOLD}" stroke-width="2" stroke-linecap="round">
+    <path d="M32 12c6 7 6 13 0 20-6-7-6-13 0-20Z"/>
+    <path d="M32 52c6-7 6-13 0-20-6 7-6 13 0 20Z"/>
+    <path d="M12 32c7-6 13-6 20 0-7 6-13 6-20 0Z"/>
+    <path d="M52 32c-7-6-13-6-20 0 7 6 13 6 20 0Z"/>
+  </g>
+  <g fill="{PAPER}">
+    <circle cx="32" cy="32" r="3"/>
+    <circle cx="19" cy="19" r="1.8"/><circle cx="45" cy="19" r="1.8"/>
+    <circle cx="19" cy="45" r="1.8"/><circle cx="45" cy="45" r="1.8"/>
+  </g>
 </svg>"""
 
-CSS = f"""
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Source+Sans+3:wght@400;600;700&display=swap');
+# Fonts are served by the app itself (static/fonts, SIL OFL), so no page view reaches Google.
+_TA_RANGE = "U+0964-0965, U+0B82-0BFA, U+200C-200D, U+20B9, U+25CC"
+_LATIN_RANGE = ("U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, "
+                "U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD")
+_FONT_FILES = [("Catamaran", "catamaran-latin", _LATIN_RANGE), ("Catamaran", "catamaran-tamil", _TA_RANGE),
+               ("Noto Serif Tamil", "noto-serif-tamil-latin", _LATIN_RANGE),
+               ("Noto Serif Tamil", "noto-serif-tamil-tamil", _TA_RANGE)]
+FONT_FACES = "".join(
+    f"@font-face {{ font-family: '{fam}'; font-style: normal; font-weight: 100 900; font-display: swap; "
+    f"src: url('app/static/fonts/{f}-wght-normal.woff2') format('woff2'); unicode-range: {rng}; }}" + chr(10)
+    for fam, f, rng in _FONT_FILES)
 
-html, body, .stApp, .stMarkdown, .stText, p, label {{
-    font-family: "Noto Sans Tamil", "Source Sans 3", "Nirmala UI", sans-serif !important;
+SHADOW = "0 1px 2px rgba(8,52,61,.06), 0 10px 26px -14px rgba(8,52,61,.28)"
+
+CSS = f"""
+{FONT_FACES}
+
+:root {{
+    --paper: {PAPER}; --raised: {PAPER_RAISED}; --tint: {PAPER_TINT};
+    --ink: {INK}; --muted: {MUTED}; --line: {LINE};
+    --peacock: {PEACOCK}; --peacock-deep: {PEACOCK_DEEP}; --peacock-soft: {PEACOCK_SOFT};
+    --maroon: {MAROON}; --maroon-deep: {MAROON_DEEP};
+    --gold: {GOLD}; --gold-text: {GOLD_TEXT}; --gold-soft: {GOLD_SOFT};
+    --ok: {OK}; --ok-soft: {OK_SOFT}; --bad: {BAD}; --bad-soft: {BAD_SOFT};
+    --shadow: {SHADOW};
+    --body: "Catamaran", "Noto Sans Tamil", "Nirmala UI", system-ui, sans-serif;
+    --display: "Noto Serif Tamil", "Catamaran", Georgia, serif;
 }}
+
+html, body, .stApp, .stMarkdown, p, label, li, input, textarea, button {{
+    font-family: var(--body) !important;
+}}
+.stApp p, .stApp li {{ font-size: 1.04rem; line-height: 1.6; }}
 .material-icons, .material-symbols-outlined, .material-symbols-rounded,
 [class*="material-symbols"], [data-testid="stIconMaterial"],
-[data-testid="stExpanderToggleIcon"], [data-testid="stExpander"] span[class*="icon"] {{
+[data-testid="stExpanderToggleIcon"] {{
     font-family: "Material Symbols Rounded", "Material Symbols Outlined", "Material Icons" !important;
-    font-style: normal;
-    font-weight: normal;
-    letter-spacing: normal;
-    text-transform: none;
+    font-style: normal; font-weight: normal; letter-spacing: normal; text-transform: none;
 }}
-.stApp {{ background: {PAPER} !important; color: {INK} !important; }}
-[data-testid="stSidebar"] {{ background: {PAPER_RAISED} !important; }}
-html body .stApp header[data-testid="stHeader"],
-html body .stApp [data-testid="stHeader"],
-html body .stApp [data-testid="stToolbar"],
-html body .stApp [data-testid="stDecoration"],
-html body .stApp .stAppToolbar {{
+
+/* paper with a faint pulli kolam dot grid */
+.stApp {{
+    background-color: var(--paper) !important;
+    background-image: radial-gradient(circle, #cfe3df 1px, transparent 1.2px) !important;
+    background-size: 28px 28px !important;
+    color: var(--ink) !important;
+}}
+header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"],
+.stAppToolbar, .stDeployButton, [data-testid="stAppDeployButton"], [data-testid="stStatusWidget"] {{
     display: none !important;
-    height: 0 !important;
-    min-height: 0 !important;
-    max-height: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-    opacity: 0 !important;
-}}
-html body .stApp .block-container {{
-    padding-top: 2rem !important;
-    padding-bottom: 3rem !important;
-    max-width: 1180px !important;
 }}
 footer {{ visibility: hidden; height: 0; }}
-.stDeployButton, [data-testid="stStatusWidget"],
-[data-testid="stAppDeployButton"], .stAppDeployButton {{
-    display: none !important;
+.block-container {{
+    padding-top: 1rem !important; padding-bottom: 4rem !important; max-width: 1080px !important;
+}}
+@media (max-width: 640px) {{
+    .block-container {{ padding-left: 1rem !important; padding-right: 1rem !important; }}
 }}
 
-div[data-testid="stRadio"] {{
-    margin: 0 0 0.85rem !important;
-}}
-div[data-testid="stRadio"] > label {{
-    color: {BRAND} !important;
-    font-weight: 700 !important;
-    font-size: 0.82rem !important;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin-bottom: 0.35rem !important;
-}}
-div[data-testid="stRadio"] [role="radiogroup"] {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 999px;
-    padding: 4px;
-    gap: 4px !important;
-    width: fit-content;
-    max-width: 100%;
-    flex-wrap: wrap;
-}}
-div[data-testid="stRadio"] [role="radiogroup"] label {{
-    padding: 0.38rem 0.95rem !important;
-    border-radius: 999px !important;
-    color: {INK} !important;
+h1, h2, h3, h4 {{ font-family: var(--display) !important; color: var(--ink) !important; letter-spacing: 0; }}
+
+/* ---------- motion (off when the visitor asks for reduced motion) ---------- */
+@keyframes rise {{ from {{ opacity: 0; transform: translateY(10px); }} to {{ opacity: 1; transform: none; }} }}
+@keyframes fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+@keyframes pop {{ from {{ opacity: 0; transform: scale(.4); }} to {{ opacity: 1; transform: none; }} }}
+@keyframes draw {{ from {{ stroke-dasharray: 0 100; }} }}
+@keyframes grow {{ from {{ transform: scaleX(0); }} }}
+@keyframes pulse {{ 0%, 100% {{ opacity: .9; transform: scale(1); }} 50% {{ opacity: .35; transform: scale(1.6); }} }}
+@keyframes spin {{ to {{ transform: rotate(360deg); }} }}
+.rise {{ animation: rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }}
+.g-fade {{ animation: fade .5s ease both; animation-delay: calc(var(--i, 0) * 25ms); }}
+.g-pop {{ animation: pop .45s cubic-bezier(.3,1.4,.5,1) both; animation-delay: calc(200ms + var(--i, 0) * 45ms);
+         transform-box: fill-box; transform-origin: center; }}
+.g-draw {{ animation: draw 1.1s cubic-bezier(.3,.6,.2,1) both; animation-delay: calc(var(--i, 0) * 120ms); }}
+.g-grow {{ animation: grow .7s cubic-bezier(.3,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 80ms);
+          transform-box: fill-box; transform-origin: left center; }}
+.g-pulse {{ animation: pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }}
+@media (prefers-reduced-motion: reduce) {{
+    .rise, .g-fade, .g-pop, .g-draw, .g-grow, .g-pulse, .hero-spin {{ animation: none !important; }}
 }}
 
-h1, h2, h3 {{ font-family: "Source Serif 4", "Noto Sans Tamil", serif !important; color: {INK} !important; }}
-
-[data-testid="stTabs"] {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 14px;
-    padding: 6px 8px 0;
-}}
-[data-testid="stTabs"] button {{
-    color: {MUTED} !important;
-    font-weight: 600 !important;
-    padding: 0.55rem 0.85rem !important;
-}}
-[data-testid="stTabs"] button[aria-selected="true"] {{
-    color: {BRAND} !important;
-    border-bottom: 2px solid {BRAND} !important;
-}}
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ background-color: {BRAND} !important; }}
-
-.stButton>button {{
-    background: {BRAND};
-    color: #fff7ed;
-    border: 0;
-    border-radius: 10px;
-    padding: 0.45rem 1.15rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-}}
-.stButton>button:hover {{ background: {BRAND_DEEP}; color: #fff7ed; }}
-div[data-testid="stMetricValue"] {{ color: {BRAND} !important; font-family: "Source Serif 4", serif !important; }}
-div[data-testid="stMetricLabel"] {{ color: {MUTED} !important; }}
-[data-testid="stMetric"] {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    padding: 0.65rem 0.85rem;
-}}
-
-.stTextInput input, .stSelectbox div[data-baseweb="select"] > div,
-.stNumberInput input, .stDateInput input, .stTimeInput input, textarea {{
-    background: {PAPER_RAISED} !important;
-    border-color: {LINE} !important;
-    color: {INK} !important;
-    border-radius: 10px !important;
-}}
-
-[data-testid="stDataFrame"] {{
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    overflow: hidden;
-    margin: 0.45rem 0.2rem 0.95rem 0.35rem !important;
-}}
-[data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {{
-    padding-left: 2px;
-}}
-div[data-testid="stHtml"] {{
-    overflow: visible !important;
-    padding-left: 0.15rem;
-}}
-
-.brand-bar {{
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 16px;
-    padding: 18px 20px 16px;
-    margin-bottom: 4px;
-    overflow: visible;
-}}
-.brand-mark {{ width: 52px; height: 52px; flex: 0 0 52px; }}
-.brand-kicker {{
-    color: {BRAND};
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    margin: 0 0 4px;
-    line-height: 1.35;
-    white-space: normal;
-}}
-.brand-title {{
-    font-family: "Source Serif 4", "Noto Sans Tamil", serif !important;
-    font-size: 1.45rem;
-    font-weight: 700;
-    margin: 0;
-    color: {INK};
-    line-height: 1.2;
-}}
-.brand-caption {{
-    margin: 4px 0 0;
-    color: {MUTED};
-    font-size: 0.92rem;
-}}
-.disclaimer {{
-    background: #fff8ee;
-    color: #78350f;
-    padding: 0.75rem 1rem;
-    border: 1px solid {LINE};
-    border-left: 4px solid {GOLD};
-    border-radius: 0 12px 12px 0;
-    margin: 12px 0 6px;
-    font-size: 0.9rem;
-}}
-.chart-frame {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 16px;
-    padding: 10px;
-    overflow-x: auto;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    margin: 0.35rem 0 0.9rem;
-}}
-.syllable-hero {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 16px;
-    padding: 1.4rem 1.2rem;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}}
-.syllable-hero .big {{
-    font-family: "Source Serif 4", "Noto Sans Tamil", serif;
-    font-size: 3rem;
-    color: {BRAND};
-    line-height: 1.1;
-}}
-.syllable-hero .sub {{ color: {MUTED}; margin-top: 0.35rem; }}
-.kv {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    padding: 0.75rem 1rem;
-    margin-bottom: 0.6rem;
-    font-size: 0.95rem;
-}}
-.kv strong {{ color: {BRAND_DEEP}; }}
-.yoga-row {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 10px;
-    padding: 0.45rem 0.75rem;
-    margin: 0.28rem 0;
-    font-size: 0.92rem;
-}}
-.yoga-row.on {{ border-left: 4px solid {OK}; }}
-.yoga-row.off {{ border-left: 4px solid {LINE}; color: {MUTED}; }}
-.empty-hint {{
-    background: {PAPER_RAISED};
-    border: 1px dashed {LINE};
-    border-radius: 14px;
-    padding: 1.1rem 1.2rem;
-    color: {MUTED};
-    text-align: center;
-}}
-.empty-hint p {{ margin: 0.4rem 0 0; }}
-.empty-icon {{ margin-bottom: 0.2rem; }}
-.ui-icon {{ display: inline-block; vertical-align: -0.2em; }}
-.icon-rail {{
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 10px 0 4px;
-}}
-.icon-chip {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    color: {BRAND_DEEP};
-    border-radius: 999px;
-    padding: 5px 10px 5px 8px;
-    font-size: 0.78rem;
-    font-weight: 600;
-}}
-.section-head {{
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 1.05rem 0 0.55rem;
-}}
-.section-head h3 {{
-    margin: 0 !important;
-    font-size: 1.25rem;
-}}
-.icon-tile {{
-    width: 36px;
-    height: 36px;
-    flex: 0 0 36px;
-    border-radius: 10px;
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}}
-div[data-testid="stImage"] {{ margin-bottom: 0.35rem; }}
-div[data-testid="stImage"] img {{
-    border-radius: 16px;
-    border: 1px solid {LINE};
-    background: {PAPER_RAISED};
-    max-height: 188px !important;
-    width: auto !important;
-    max-width: 100% !important;
-    height: auto !important;
-    object-fit: contain !important;
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
-}}
-.hero-caption {{
-    color: {MUTED};
-    font-size: 0.75rem;
-    text-align: center;
-    margin: 0 0 0.35rem;
-}}
-.icon-credit {{
-    color: {MUTED};
-    font-size: 0.75rem;
-    margin: 0.2rem 0 0.6rem;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}}
-.empty-art {{
-    display: flex;
-    justify-content: center;
-    margin: 0.15rem 0 0.35rem;
-}}
-.empty-art img {{
-    width: 132px;
-    height: 132px;
-    border-radius: 16px;
-    border: 1px solid {LINE};
-    background: {PAPER_RAISED};
-}}
-div[data-testid="stExpander"] {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    margin: 0.28rem 0;
-}}
-.term-drop {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    padding: 0.55rem 1rem 0.65rem 1.05rem;
-    margin: 0.35rem 0.2rem 0.55rem 0.35rem;
-    overflow: visible;
-}}
-.term-drop summary {{
-    cursor: pointer;
-    color: {BRAND_DEEP};
-    font-weight: 600;
-    list-style: none;
+/* ---------- header band ---------- */
+.hero {{
     position: relative;
-    padding-left: 1.15rem;
-    line-height: 1.4;
+    background: radial-gradient(120% 140% at 0% 0%, #136371 0%, var(--peacock) 40%, var(--peacock-deep) 100%);
+    color: #fdfaf2; border-radius: 20px 20px 0 0; padding: 26px 28px 22px; overflow: hidden;
+    display: flex; align-items: center; gap: 18px;
 }}
-.term-drop summary::-webkit-details-marker {{ display: none; }}
-.term-drop summary::marker {{ content: ""; }}
-.term-drop summary::before {{
-    content: "▸";
-    position: absolute;
-    left: 0;
-    top: 0;
-    color: {BRAND};
-    font-weight: 700;
+.hero .brand-mark {{ width: 56px; height: 56px; flex: 0 0 56px; }}
+.hero-note {{ margin: 8px 0 0; color: #a9c9c9; font-size: 0.78rem; line-height: 1.4; max-width: 560px; font-style: italic; }}
+.hero .rishi {{ flex: 0 0 auto; margin: -14px -4px -18px -10px; }}
+.hero-text {{ position: relative; z-index: 1; min-width: 0; }}
+.hero-kicker {{ color: #e9c46a; font-size: 0.98rem; font-weight: 600; margin: 0 0 2px; }}
+.hero .hero-title {{
+    font-family: var(--display) !important; font-size: 2.15rem; font-weight: 700;
+    margin: 0; line-height: 1.2; color: #fffdf6;
 }}
-.term-drop[open] summary {{
-    margin-bottom: 0.45rem;
+.hero-caption {{ margin: 6px 0 0; color: #d3e6e6; font-size: 1.02rem; max-width: 540px; line-height: 1.5; }}
+.hero-art {{ position: absolute; right: -24px; top: 50%; transform: translateY(-50%); opacity: .9; pointer-events: none; }}
+.hero-spin {{ animation: spin 90s linear infinite; transform-origin: center; display: inline-block; }}
+/* pictures: signs, rulers, yoni animals, elements, the rishi */
+.sheet .mean {{ font-size: .84rem; color: var(--muted); line-height: 1.5; margin-top: 4px; font-weight: 400; }}
+.sheet tr.pair td {{ background: var(--tint); font-size: .88rem; color: var(--ink); line-height: 1.5; }}
+.means-h {{ font-family: var(--display); font-weight: 700; margin: 1.1rem 0 .4rem; color: var(--ink); }}
+.means {{ list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }}
+.means li {{ display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }}
+.means li p {{ margin: 0; line-height: 1.6; font-size: .93rem; }}
+.means .hn {{ display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--gold, #c9a227); font-size: .9rem; }}
+@media (max-width: 640px) {{ .means li {{ grid-template-columns: 1fr; gap: 4px; }} }}
+.pic {{ vertical-align: middle; flex: none; }}
+.wp {{ display: inline-flex; align-items: center; gap: 8px; }}
+.bc-value {{ display: flex; align-items: center; gap: 8px; }}
+.empty-state .rishi {{ display: block; margin: 0 auto; }}
+@media (max-width: 720px) {{
+    .hero {{ padding: 20px 18px 18px; }}
+    .hero .hero-title {{ font-size: 1.6rem; }}
+    .hero:has(.rishi) {{ align-items: flex-start; gap: 10px; }}
+    .hero .rishi {{ width: 68px; height: 68px; margin: -6px -4px 0 -8px; }}
+    .hero-art {{ opacity: .16; right: -60px; }}
 }}
-.term-drop[open] summary::before {{ content: "▾"; }}
-.term-drop p {{
-    margin: 0.35rem 0;
-    color: {INK};
-    font-weight: 400;
-    font-size: 0.92rem;
-    line-height: 1.5;
+/* zari border: gold band with maroon temple tower triangles */
+.zari {{
+    height: 14px; border-radius: 0 0 8px 8px; margin-bottom: 16px;
+    background:
+        linear-gradient(135deg, var(--maroon) 25%, transparent 25.5%) 0 5px / 14px 9px repeat-x,
+        linear-gradient(225deg, var(--maroon) 25%, transparent 25.5%) 0 5px / 14px 9px repeat-x,
+        linear-gradient(var(--gold), var(--gold));
 }}
-.term-drop .term-also {{
-    color: {MUTED};
-    font-size: 0.8rem;
+
+/* ---------- section navigation ---------- */
+div[data-testid="stButtonGroup"] {{ margin: 0.1rem 0 0.8rem; }}
+div[data-testid="stButtonGroup"] button {{
+    border-radius: 999px !important; border: 0 !important; box-shadow: none !important;
+    background: transparent !important; color: var(--ink) !important;
+    padding: 0.42rem 0.95rem !important; font-weight: 600 !important; transition: background .2s, color .2s;
 }}
-.snap-grid {{
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    margin: 0.5rem 0 0.85rem;
+div[data-testid="stButtonGroup"] button:hover {{ background: var(--tint) !important; }}
+div[data-testid="stButtonGroup"] button[kind$="Active"],
+div[data-testid="stButtonGroup"] button[aria-checked="true"],
+div[data-testid="stButtonGroup"] button[aria-pressed="true"] {{
+    background: var(--peacock-deep) !important; color: #fff !important;
 }}
-.snap-card {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 12px;
-    padding: 0.7rem 0.9rem;
-    min-width: 0;
+div[data-testid="stButtonGroup"] button[kind$="Active"] p,
+div[data-testid="stButtonGroup"] button[kind$="Active"] span {{ color: #fff !important; }}
+
+div[data-testid="stRadio"] [role="radiogroup"] {{ gap: 0.4rem !important; flex-wrap: wrap; }}
+
+/* ---------- tabs ---------- */
+[data-testid="stTabs"] [role="tablist"] {{ gap: 0.2rem; border-bottom: 1px solid var(--line); }}
+[data-testid="stTabs"] button[role="tab"] {{
+    color: var(--muted) !important; font-weight: 600 !important; padding: 0.5rem 0.8rem !important;
 }}
-.snap-label {{
-    color: {MUTED};
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+[data-testid="stTabs"] button[role="tab"] p {{ font-size: 1rem !important; }}
+[data-testid="stTabs"] button[aria-selected="true"] {{ color: var(--peacock-deep) !important; }}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{ background-color: var(--gold) !important; height: 3px; border-radius: 3px; }}
+[data-testid="stTabs"] [data-baseweb="tab-border"] {{ display: none; }}
+
+/* ---------- buttons ---------- */
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {{
+    border-radius: 999px !important; font-weight: 700 !important;
+    border: 0 !important; background: var(--tint) !important; color: var(--ink) !important;
+    transition: transform .15s, background .2s;
 }}
-.snap-value {{
-    font-family: "Source Serif 4", "Noto Sans Tamil", serif;
-    color: {BRAND};
-    font-size: 1.08rem;
-    font-weight: 700;
-    line-height: 1.35;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    margin-top: 0.15rem;
+.stButton > button:hover, .stDownloadButton > button:hover {{ background: #d2e7e3 !important; }}
+.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stFormSubmitButton > button {{
+    background: var(--gold) !important; color: var(--peacock-deep) !important;
+    font-weight: 800 !important; padding: 0.6rem 1.5rem !important;
+    box-shadow: 0 6px 16px -8px rgba(140,29,47,.7);
 }}
-.snap-sub {{
-    color: {MUTED};
-    font-size: 0.8rem;
-    margin-top: 0.25rem;
-    white-space: normal;
-    overflow-wrap: anywhere;
+.stButton > button[kind="primary"] p, .stFormSubmitButton > button p {{ color: #fff !important; }}
+.stButton > button[kind="primary"]:hover, .stFormSubmitButton > button:hover {{ background: #b9871a !important; color: #fff !important; }}
+
+/* ---------- inputs ---------- */
+.stTextInput input, .stNumberInput input, .stDateInput input, .stTimeInput input, textarea,
+.stSelectbox div[data-baseweb="select"] > div {{
+    background: #fbfefe !important; border-color: #cfe2de !important;
+    color: var(--ink) !important; border-radius: 12px !important;
 }}
-.portrait-block {{
-    background: {PAPER_RAISED};
-    border: 1px solid {LINE};
-    border-radius: 14px;
-    padding: 0.95rem 1.15rem;
-    margin: 0.5rem 0;
+[data-testid="stForm"] {{
+    background: var(--raised); border: 0 !important; border-radius: 18px; box-shadow: var(--shadow);
+    padding: 1.2rem 1.3rem 1.1rem;
 }}
-.portrait-block h4 {{
-    font-family: "Source Serif 4", "Noto Sans Tamil", serif;
-    color: {BRAND};
-    margin: 0 0 0.4rem;
-    font-size: 1.05rem;
+
+/* ---------- streamlit blocks ---------- */
+div[data-testid="stExpander"] details {{
+    background: transparent; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0;
 }}
-.portrait-block p {{
-    margin: 0.28rem 0;
-    line-height: 1.55;
-    color: {INK};
-    font-size: 0.95rem;
+div[data-testid="stExpander"] summary p {{ font-weight: 700; color: var(--peacock-deep); }}
+[data-testid="stDataFrame"] {{ border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }}
+[data-testid="stChatMessage"] {{ background: var(--raised); border-radius: 16px; box-shadow: var(--shadow); }}
+[data-testid="stAlert"] > div {{ border-radius: 14px; border: 0; }}
+[data-testid="stCaptionContainer"] p {{ font-size: 0.95rem; }}
+
+/* ---------- headings inside sections ---------- */
+.sec-head {{ margin: 1.2rem 0 0.2rem; }}
+.sec-head h3 {{ margin: 0 !important; padding: 0 !important; font-size: 1.6rem; font-weight: 700; }}
+.sec-head .orn {{ display: block; margin-top: 4px; }}
+.section-sub {{ color: var(--muted); margin: 0.2rem 0 1rem; font-size: 1.04rem; }}
+.ui-icon {{ display: inline-block; vertical-align: -0.2em; }}
+.sub-h {{ font-family: var(--display); font-weight: 700; font-size: 1.15rem; margin: 1.3rem 0 0.4rem; color: var(--ink); }}
+
+/* ---------- panels ---------- */
+.simple-box {{
+    background: #fdf6e3; border-radius: 18px; padding: 1.05rem 1.25rem 0.95rem; margin: 0.6rem 0 1.1rem;
 }}
-.portrait-foot {{
-    color: {MUTED};
-    font-size: 0.82rem;
-    margin-top: 0.35rem;
+.simple-box .simple-label {{
+    font-family: var(--display); font-size: 1rem; font-weight: 700; color: var(--maroon);
+    margin-bottom: 0.25rem; display: flex; align-items: center; gap: 8px;
 }}
+.simple-box p {{ margin: 0.3rem 0; line-height: 1.65; font-size: 1.06rem; color: var(--ink); }}
+
+/* the big three: one strip, three columns */
+.big3 {{
+    display: grid; grid-template-columns: repeat(3, 1fr); background: var(--raised);
+    border-radius: 18px; box-shadow: var(--shadow); margin: 0.6rem 0 1.1rem; overflow: hidden;
+}}
+.big-card {{ padding: 1.05rem 1.2rem 1rem; position: relative; }}
+.big-card + .big-card {{ border-left: 1px dashed #e4d9bf; }}
+.big-card .bc-top {{ display: flex; align-items: center; gap: 8px; }}
+.big-card .bc-label {{ color: var(--muted); font-size: 0.95rem; font-weight: 600; }}
+.big-card .bc-value {{ font-family: var(--display); font-size: 1.6rem; color: var(--peacock-deep); font-weight: 700; margin: 0.25rem 0 0; line-height: 1.3; }}
+.big-card .bc-sub {{ color: var(--muted); font-size: 0.92rem; }}
+.big-card .bc-say {{ margin: 0.5rem 0 0; font-size: 0.98rem; line-height: 1.55; }}
+@media (max-width: 760px) {{
+    .big3 {{ grid-template-columns: 1fr; }}
+    .big-card + .big-card {{ border-left: 0; border-top: 1px dashed #e4d9bf; }}
+}}
+
+.planet-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin: 0.5rem 0 1rem; }}
+.planet-card {{
+    display: flex; gap: 12px; background: var(--raised); border-radius: 16px; box-shadow: var(--shadow);
+    padding: 0.85rem 0.95rem; align-items: flex-start;
+}}
+.planet-card .pc-body {{ min-width: 0; }}
+.planet-card .pc-title {{ font-weight: 800; font-size: 1.06rem; }}
+.planet-card .pc-where {{ color: var(--muted); font-size: 0.92rem; margin-top: 1px; }}
+.planet-card .pc-say {{ font-size: 0.97rem; line-height: 1.55; margin-top: 0.35rem; }}
+.badge {{
+    display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px;
+    padding: 1px 9px; margin-left: 6px; vertical-align: 2px; white-space: nowrap;
+}}
+.badge.good {{ background: var(--ok-soft); color: var(--ok); }}
+.badge.weak {{ background: var(--bad-soft); color: var(--bad); }}
+.badge.home {{ background: var(--gold-soft); color: var(--gold-text); }}
+.badge.info {{ background: var(--peacock-soft); color: var(--peacock); }}
+
+/* porutham checks as one list */
+.check-grid {{
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 28px;
+    background: var(--raised); border-radius: 18px; box-shadow: var(--shadow); padding: 0.4rem 1.2rem; margin: 0.6rem 0 1rem;
+}}
+.check {{ display: flex; gap: 12px; padding: 0.75rem 0; border-bottom: 1px dashed #ece5d5; }}
+.check .mark {{
+    flex: 0 0 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.95rem;
+}}
+.check.yes .mark {{ background: var(--ok-soft); color: var(--ok); }}
+.check.no .mark {{ background: var(--bad-soft); color: var(--bad); }}
+.check .ck-title {{ font-weight: 700; }}
+.check .ck-say {{ color: var(--muted); font-size: 0.93rem; margin-top: 0.1rem; line-height: 1.45; }}
+
+/* graphs */
+.chart-frame {{
+    background: var(--raised); border-radius: 18px; box-shadow: var(--shadow); padding: 14px;
+    overflow-x: auto; display: flex; justify-content: center; margin: 0.4rem 0 1rem;
+}}
+.chart-frame svg {{ max-width: 100%; height: auto; }}
+.key-row {{ display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; margin: -0.3rem 0 1rem; font-size: 0.95rem; }}
+.key-row span {{ display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }}
+.key-row i {{
+    display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px;
+    border-radius: 11px; color: #fff; font-style: normal; font-size: 0.72rem; font-weight: 800;
+}}
+.ring-wrap {{ display: flex; align-items: center; gap: 22px; background: var(--raised); border-radius: 18px;
+             box-shadow: var(--shadow); padding: 1rem 1.4rem; margin: 0.6rem 0 1rem; flex-wrap: wrap; }}
+.ring-verdict {{ font-family: var(--display); font-size: 1.5rem; font-weight: 700; }}
+.ring-sub {{ color: var(--muted); font-size: 1.02rem; }}
+.steps {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0.4rem 0 1rem; }}
+.step {{ display: flex; gap: 10px; background: var(--raised); border-radius: 16px; box-shadow: var(--shadow); padding: 0.85rem 1rem; }}
+.step .dot {{ flex: 0 0 12px; height: 12px; border-radius: 50%; margin-top: 6px; }}
+.step-k {{ color: var(--muted); font-size: 0.9rem; }}
+.step-v {{ font-family: var(--display); font-weight: 700; font-size: 1.2rem; }}
+.step-d {{ font-size: 0.92rem; color: var(--ink); }}
+
+.facts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0.4rem 0 1rem; }}
+.fact {{ background: var(--raised); border-radius: 16px; box-shadow: var(--shadow); padding: 0.85rem 1rem; }}
+.fact .f-k {{ color: var(--muted); font-size: 0.92rem; }}
+.fact .f-v {{ font-family: var(--display); font-weight: 700; font-size: 1.35rem; color: var(--peacock-deep); line-height: 1.35; }}
+.fact .f-s {{ font-size: 0.9rem; color: var(--muted); }}
+.fact.on {{ background: var(--bad-soft); }}
+.fact.on .f-v {{ color: var(--bad); }}
+.tp-label {{ font-size: 1rem; margin-bottom: 0.3rem; color: var(--ink); }}
+@media (max-width: 600px) {{ .fact .f-v {{ font-size: 1.12rem; word-break: keep-all; }} }}
+
+.empty-state {{
+    text-align: center; padding: 1.8rem 1rem 1.6rem; color: var(--muted);
+    background: var(--raised); border-radius: 18px; box-shadow: var(--shadow); margin: 0.6rem 0;
+}}
+.empty-state p {{ margin: 0.5rem auto 0; max-width: 440px; font-size: 1.04rem; }}
+
+
+.portrait-block {{ background: var(--raised); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.25rem; margin: 0.6rem 0; }}
+.portrait-block h4 {{ color: var(--peacock-deep) !important; margin: 0 0 0.4rem; padding: 0 !important; font-size: 1.15rem; }}
+.portrait-block p {{ margin: 0.3rem 0; line-height: 1.65; }}
+.portrait-foot {{ color: var(--muted); font-size: 0.92rem; margin-top: 0.4rem; }}
+
+/* hover or tap tooltip for astrology words */
+.tip {{ position: relative; border-bottom: 2px dotted var(--gold); cursor: help; outline: none; }}
+.tip .tip-body {{
+    visibility: hidden; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s;
+    position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; width: min(280px, 80vw);
+    background: var(--peacock-deep); color: #f4fbfb; font-size: 0.92rem; font-weight: 400;
+    line-height: 1.5; padding: 0.6rem 0.75rem; border-radius: 12px; box-shadow: 0 10px 24px rgba(0,0,0,.2);
+}}
+.tip:hover .tip-body, .tip:focus .tip-body, .tip:focus-within .tip-body {{ visibility: visible; opacity: 1; transform: none; }}
+
+
+/* ---------- points and coloured key words ---------- */
+ul.pts {{ list-style: none; margin: 0.25rem 0 0.4rem; padding: 0; }}
+ul.pts li {{ position: relative; padding: 0.26rem 0 0.26rem 1.25rem; line-height: 1.6; }}
+ul.pts li::before {{
+    content: ""; position: absolute; left: 0.2rem; top: 0.86rem; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--gold);
+}}
+ul.pts li.good::before {{ background: var(--ok); }}
+ul.pts li.bad::before {{ background: var(--bad); }}
+ul.pts li.warn::before {{ background: var(--gold); }}
+ul.pts.small li {{ font-size: 0.92rem; color: var(--muted); padding-top: 0.15rem; padding-bottom: 0.15rem; }}
+.simple-box ul.pts li {{ font-size: 1.06rem; }}
+.simple-box b {{ color: var(--peacock-deep); }}
+.hl-p {{ font-weight: 700; }}
+.hl-s {{ font-weight: 600; color: var(--peacock); }}
+.hl-h {{ font-weight: 700; color: var(--gold-text); }}
+.hl-k {{ font-weight: 800; color: var(--peacock-deep); }}
+.hl-g {{ font-weight: 700; color: var(--ok); background: var(--ok-soft); padding: 0 0.32em; border-radius: 6px; }}
+.hl-b {{ font-weight: 700; color: var(--bad); background: var(--bad-soft); padding: 0 0.32em; border-radius: 6px; }}
+.hl-w {{ font-weight: 700; color: #7a5200; background: var(--gold-soft); padding: 0 0.32em; border-radius: 6px; }}
+
+
+/* ---------- life areas: one panel, a list of rows that open in place ---------- */
+.areas {{ background: var(--raised); border: 1px solid var(--line); border-radius: 14px; margin: 0.5rem 0 1.4rem; }}
+details.acard + details.acard {{ border-top: 1px solid var(--line); }}
+details.acard > summary {{
+    list-style: none; cursor: pointer; display: grid; grid-template-columns: 28px 1fr auto 34px;
+    gap: 14px; align-items: center; padding: 0.9rem 1.1rem;
+}}
+details.acard > summary::-webkit-details-marker {{ display: none; }}
+details.acard > summary:hover {{ background: var(--tint); }}
+details.acard[open] > summary {{ background: var(--tint); }}
+.ac-ic {{ display: grid; place-items: center; }}
+.ac-ic svg, .ac-ic svg * {{ stroke: var(--peacock) !important; }}
+.ac-t b {{ display: block; font-family: var(--display); font-size: 1.06rem; color: var(--peacock-deep); line-height: 1.3; }}
+.ac-t small {{ display: block; color: var(--muted); font-size: 0.86rem; line-height: 1.4; margin-top: 1px; }}
+.ac-v {{ display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }}
+.ac-word {{ font-size: 0.86rem; font-weight: 700; white-space: nowrap; }}
+.v-strong .ac-word, .v-good .ac-word {{ color: var(--ok); }}
+.v-mixed .ac-word {{ color: var(--gold-text); }}
+.v-effort .ac-word {{ color: var(--bad); }}
+.pips {{ display: flex; gap: 3px; }}
+.pips i {{ width: 14px; height: 5px; border-radius: 1px; background: var(--line); }}
+.v-strong .pips i.on, .v-good .pips i.on {{ background: var(--ok); }}
+.v-mixed .pips i.on {{ background: var(--gold); }}
+.v-effort .pips i.on {{ background: var(--bad); }}
+/* open / close: a real button shape, away from the scale */
+.ac-btn {{
+    width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--peacock); position: relative;
+    justify-self: end; transition: background .15s;
+}}
+.ac-btn::before, .ac-btn::after {{
+    content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 2px; margin: -1px 0 0 -6px;
+    background: var(--peacock); border-radius: 1px; transition: transform .2s;
+}}
+.ac-btn::after {{ transform: rotate(90deg); }}
+details.acard[open] .ac-btn::after {{ transform: rotate(0deg); }}
+details.acard > summary:hover .ac-btn {{ background: var(--peacock); }}
+details.acard > summary:hover .ac-btn::before, details.acard > summary:hover .ac-btn::after {{ background: #fff; }}
+.ac-body {{ padding: 0.2rem 1.4rem 1.1rem calc(1.1rem + 42px); }}
+.ac-lead {{ font-size: 1.05rem; margin: 0.7rem 0 0.15rem; color: var(--ink); font-weight: 600; }}
+.ac-houses {{ color: var(--muted); font-size: 0.86rem; margin: 0 0 0.3rem; }}
+.ac-sub {{ font-weight: 700; color: var(--peacock-deep); font-size: 0.92rem; margin: 0.9rem 0 0.1rem; }}
+.ac-note {{ color: var(--muted); font-size: 0.9rem; }}
+.now {{ color: var(--ok); border: 1px solid var(--ok); border-radius: 4px; padding: 0 0.35rem; font-size: 0.76rem; font-weight: 700; margin-left: 4px; }}
+@media (max-width: 760px) {{
+    details.acard > summary {{ grid-template-columns: 24px 1fr 32px; gap: 10px; padding: 0.85rem 0.8rem; }}
+    .ac-v {{ grid-column: 2; grid-row: 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }}
+    .ac-btn {{ grid-column: 3; grid-row: 1 / span 2; }}
+    .ac-body {{ padding: 0.1rem 0.9rem 1rem; }}
+}}
+
+/* ---------- more about you ---------- */
+.ac-today {{ color: var(--muted); font-size: 0.92rem; }}
+.v-note .ac-word {{ color: var(--muted); font-weight: 600; }}
+p.traits {{ margin: 0.3rem 0 0.2rem; line-height: 1.9; }}
+p.traits .dot {{ color: var(--line); margin: 0 0.5rem; font-weight: 700; }}
+p.traits span:not(.dot) {{ display: inline-block; word-break: normal; overflow-wrap: normal; }}
+p.traits.good span:not(.dot) {{ color: var(--ink); }}
+p.traits.warn span:not(.dot) {{ color: #7a5200; }}
+.things {{ margin: 0.7rem 0 0.4rem; }}
+.th-h {{ font-weight: 700; margin-bottom: 0.35rem; }}
+.th-h small {{ color: var(--muted); font-weight: 500; margin-left: 6px; }}
+.th-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }}
+.tf {{ padding: 0.5rem 0.75rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; }}
+.tf span {{ display: block; font-size: 0.78rem; color: var(--muted); }}
+.tf b {{ font-weight: 600; color: var(--ink); }}
+
+/* ---------- detail sheets ---------- */
+.sheet-wrap {{ overflow-x: auto; margin: 0.5rem 0; }}
+table.sheet {{ width: 100%; border-collapse: collapse; font-size: 0.95rem; background: var(--raised); }}
+table.sheet th, table.sheet td {{ text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }}
+table.sheet thead th {{ font-size: 0.82rem; color: var(--muted); font-weight: 700; background: var(--tint); white-space: nowrap; }}
+table.sheet.kv th {{ width: 42%; color: var(--muted); font-weight: 600; }}
+table.sheet.kv td {{ font-weight: 600; color: var(--ink); }}
+table.sheet.wide td {{ white-space: nowrap; }}
+table.sheet.wide td:first-child {{ font-weight: 700; color: var(--peacock-deep); }}
+table.sheet.cmp {{ border: 1px solid var(--line); border-radius: 12px; }}
+table.sheet.cmp thead th {{ font-size: 0.95rem; color: var(--peacock-deep); }}
+table.sheet.cmp tbody th {{ color: var(--muted); font-weight: 600; width: 30%; }}
+table.sheet.cmp td {{ width: 35%; font-weight: 600; }}
+table.sheet.cmp td + td {{ border-left: 1px solid var(--line); }}
+table.sheet tr.grp td {{ background: var(--tint); color: var(--peacock-deep); font-weight: 700; font-size: 0.88rem; }}
+table.sheet tr.hit td {{ background: var(--gold-soft); }}
+.same {{ font-size: 0.72rem; color: #7a5200; border: 1px solid #d9b45a; border-radius: 4px; padding: 0 0.3rem; margin-left: 4px; white-space: nowrap; }}
+@media (max-width: 760px) {{
+    table.sheet {{ font-size: 0.88rem; }}
+    table.sheet th, table.sheet td {{ padding: 0.4rem 0.5rem; }}
+}}
+
+/* ---------- ask your own AI: three steps ---------- */
+.ask-steps {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0.4rem 0 1rem; }}
+.ask-steps .step {{ background: var(--raised); border-radius: 16px; box-shadow: var(--shadow); padding: 0.9rem 1rem; display: flex; gap: 12px; }}
+.ask-steps .n {{
+    flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--maroon); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 1.05rem;
+}}
+.ask-steps p {{ margin: 0; line-height: 1.5; }}
+@media (max-width: 760px) {{ .ask-steps {{ grid-template-columns: 1fr; }} }}
+
+/* ---------- full horoscope match ---------- */
+.mtiles {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0.6rem 0 1rem; }}
+.mtile {{ background: var(--raised); border-radius: 14px; box-shadow: var(--shadow); padding: 0.7rem 0.8rem; display: flex; gap: 9px; align-items: flex-start; }}
+.mtile .dot {{ flex: 0 0 12px; height: 12px; border-radius: 50%; margin-top: 0.35rem; background: var(--ok); }}
+.mtile.caution .dot {{ background: var(--gold); }}
+.mtile.concern .dot {{ background: var(--bad); }}
+.mtile .mt-name {{ font-weight: 700; font-size: 0.93rem; line-height: 1.3; }}
+.mtile .mt-st {{ color: var(--muted); font-size: 0.86rem; }}
+.mtile.concern {{ background: var(--bad-soft); }}
+.mcheck {{ background: var(--raised); border-radius: 18px; box-shadow: var(--shadow); padding: 1rem 1.25rem 0.8rem; margin: 0.8rem 0; }}
+.mc-head {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; }}
+.mc-head h4 {{ margin: 0 !important; padding: 0 !important; color: var(--ink) !important; font-size: 1.18rem; }}
+.chip {{ font-size: 0.85rem; font-weight: 700; border-radius: 999px; padding: 0.16rem 0.75rem; white-space: nowrap; }}
+.chip.clear {{ background: var(--ok-soft); color: var(--ok); }}
+.chip.caution {{ background: var(--gold-soft); color: #7a5200; }}
+.chip.concern {{ background: var(--bad-soft); color: var(--bad); }}
+.mc-verdict {{ margin: 0.45rem 0 0.6rem; font-size: 1.04rem; line-height: 1.6; }}
+.mc-pair {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.6rem; }}
+.mc-who {{ font-family: var(--display); font-weight: 700; color: var(--maroon); margin-top: 0.3rem; }}
+.mc-note {{ color: var(--muted); font-size: 0.92rem; margin: 0.4rem 0; }}
+.c-head {{ font-weight: 700; font-size: 0.92rem; color: var(--muted); margin: 0.5rem 0 0.2rem; }}
+.cancels ul {{ list-style: none; padding: 0; margin: 0; }}
+.cancels li {{ display: flex; gap: 8px; align-items: baseline; padding: 0.18rem 0; font-size: 0.94rem; color: var(--muted); }}
+.cancels li.met {{ color: var(--ink); }}
+.cancels .mk {{ flex: 0 0 1.2rem; text-align: center; font-weight: 800; }}
+.cancels .mk.yes {{ color: var(--ok); }}
+.cancels .mk.no {{ color: #b9b2a2; }}
+.cancels .tag {{ margin-left: auto; font-size: 0.78rem; border-radius: 999px; padding: 0 0.55rem; background: var(--tint); color: var(--muted); white-space: nowrap; }}
+.cancels .tag.on {{ background: var(--peacock-soft); color: var(--peacock); }}
+details.why {{ margin-top: 0.6rem; border-top: 1px solid #efe8d8; padding-top: 0.45rem; }}
+details.why summary {{ cursor: pointer; color: var(--peacock); font-weight: 700; font-size: 0.93rem; }}
+details.why p {{ margin: 0.3rem 0; font-size: 0.93rem; }}
+.conf {{ font-weight: 700; border-radius: 6px; padding: 0 0.35em; }}
+.conf.high, .conf.medium {{ color: var(--ok); background: var(--ok-soft); }}
+.conf.low {{ color: #7a5200; background: var(--gold-soft); }}
+table.papa {{ border-collapse: separate; border-spacing: 4px; margin: 0.3rem 0; }}
+table.papa th {{ font-size: 0.85rem; color: var(--muted); font-weight: 600; text-align: left; padding: 0 0.3rem; }}
+table.papa tbody th {{ font-size: 0.95rem; }}
+table.papa td {{ width: 3.2rem; text-align: center; border-radius: 8px; background: var(--tint); font-weight: 600; padding: 0.15rem 0; }}
+table.papa td.pt {{ background: var(--bad-soft); color: var(--bad); font-weight: 800; }}
+.g-narrow {{ display: none; }}
+@media (max-width: 600px) {{ .g-wide {{ display: none; }} .g-narrow {{ display: block; }} }}
+
+@media (max-width: 760px) {{
+    .cancels li {{ flex-wrap: wrap; }}
+    .cancels li span:not(.mk):not(.tag) {{ flex: 1 1 calc(100% - 2rem); }}
+    .cancels .tag {{ margin-left: 1.7rem; }}
+    .mtiles {{ grid-template-columns: repeat(2, 1fr); }}
+    .mc-pair {{ grid-template-columns: 1fr; }}
+}}
+
+.foot {{ color: var(--muted); font-size: 0.88rem; text-align: center; margin-top: 2.5rem; }}
 """
 
 
-def brand_header_html(title: str, caption: str, kicker: str, mark_src: str | None = None) -> str:
-    mark = (
-        f'<img class="brand-mark-img" src="{mark_src}" width="56" height="56" alt=""/>'
-        if mark_src
-        else LOGO_SVG
-    )
+def brand_header_html(title: str, caption: str, kicker: str, art: str = "", mark: str = "", note: str = "") -> str:
     return (
-        '<div class="brand-bar">'
-        f"{mark}"
-        "<div>"
-        f'<p class="brand-kicker">{kicker}</p>'
-        f'<p class="brand-title">{title}</p>'
-        f'<p class="brand-caption">{caption}</p>'
-        "</div></div>"
+        '<div class="hero">'
+        f"{mark or LOGO_SVG}"
+        '<div class="hero-text">'
+        f'<div class="hero-kicker brand-kicker">{kicker}</div>'
+        f'<div class="hero-title brand-title">{title}</div>'
+        f'<div class="hero-caption">{caption}</div>'
+        + (f'<div class="hero-note">{note}</div>' if note else "")
+        + "</div>"
+        f'<div class="hero-art">{art}</div>'
+        '</div><div class="zari"></div>'
     )
+
+
+def section_title(title: str, sub: str | None = None) -> str:
+    """Section heading with a short gold kolam line under it (no icon tile)."""
+    dots = "".join(f'<circle cx="{4 + i * 12}" cy="4" r="{2.4 if i % 2 == 0 else 1.6}" fill="{GOLD if i % 2 == 0 else MAROON}"/>'
+                   for i in range(7))
+    orn = f'<svg class="orn" width="84" height="8" viewBox="0 0 84 8" aria-hidden="true">{dots}</svg>'
+    sub_html = f'<p class="section-sub">{sub}</p>' if sub else ""
+    return f'<div class="sec-head rise"><h3>{title}</h3>{orn}</div>{sub_html}'

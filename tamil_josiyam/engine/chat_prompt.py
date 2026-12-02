@@ -12,6 +12,7 @@ from datetime import date, datetime
 from typing import Any
 
 from tamil_josiyam.data.rules_catalog import RULES
+from tamil_josiyam.engine.life_reading import read_life
 from tamil_josiyam.engine.characteristics import (
     dignity_rows, house_lord_says, lagna_says, nak_label, nakshatra_says,
     planet_label, rasi_label, yoga_paragraphs,
@@ -42,7 +43,7 @@ def _rule_block(rid: str) -> str:
         f"- {r.rule_id} [{r.domain} / {r.tradition} / confidence {r.confidence}]",
         f"  Conditions: {'; '.join(r.conditions)}",
         f"  Interpretation: {r.interpretation}",
-        f"  Source: {r.source} — {r.source_passage}",
+        f"  Source: {r.source}: {r.source_passage}",
     ]
     if r.exceptions:
         lines.append(f"  Exceptions: {'; '.join(r.exceptions)}")
@@ -60,6 +61,11 @@ def build_chat_prompt(
 ) -> str:
     extra = extra or {}
     ch = report["chart"]
+    life = [{"area": a["key"], "houses": a["houses"], "verdict": a["verdict"], "score": a["score"],
+             "factors": [{k: v for k, v in f.items()} for f in a["factors"]],
+             "active_periods": [{"md": w["md"], "ad": w["ad"], "start": w["start"], "end": w["end"], "now": w["active"]}
+                                for w in a["timing"]][:6]}
+            for a in read_life(report)]
     person = ch["person"]
     settings = ch["settings"]
     ta = lang == "ta"
@@ -95,12 +101,6 @@ def build_chat_prompt(
     pit = report["doshas"].get("pitru") or {}
     goc = report["gochara"]
 
-    sav = report["ashtakavarga"]
-    shad = report["shadbala"]
-    jaim = report["jaimini"]
-    bird = report["panchapakshi"]["bird"]
-    naming = report["namakaranam"]
-    gems = report["pariharam"]["gemstones"]
     d9 = report["vargas"]["D9"]
 
     raw_json = json.dumps(_jsonable({
@@ -118,17 +118,10 @@ def build_chat_prompt(
         "yogas": yoga_bits,
         "doshas": report["doshas"],
         "gochara": goc,
-        "ashtakavarga_sav_total": sav.get("sav_total"),
-        "ashtakavarga_sarva": sav.get("sarva_named"),
-        "shadbala": shad.get("planets"),
-        "jaimini": jaim,
-        "panchapakshi_bird": bird,
-        "namakaranam": naming,
-        "pariharam_gems": gems,
         "d9_lagna": d9.get("lagna"),
         "d9_planets": d9.get("planets"),
         "birth_panchangam": report.get("panchangam"),
-        "extra": extra,
+        "extra": {k: v for k, v in extra.items() if k != "full_match"},
     }), ensure_ascii=False, indent=2)
 
     fired_ids = {y["rule_id"] for y in fired}
@@ -148,7 +141,7 @@ def build_chat_prompt(
         for y in fired
     ) or "- None fired."
     cancel_txt = "\n".join(
-        f"- {y['rule_id']} CANCELLED — do not report as active. {y['tells']}"
+        f"- {y['rule_id']} CANCELLED: do not report as active. {y['tells']}"
         for y in cancelled
     ) or "- None cancelled."
     quiet_txt = "\n".join(f"- {y['rule_id']} did not fire." for y in quiet)
@@ -157,26 +150,18 @@ def build_chat_prompt(
     if extra.get("porutham"):
         pr = extra["porutham"]
         extra_sections.append(
-            "## Extra: Porutham (already computed — do not recompute)\n"
+            "## Extra: Porutham (already computed: do not recompute)\n"
             f"Schema {pr.get('schema')} profile {pr.get('profile')} "
             f"passed {pr.get('passed')}/{pr.get('total')}\n"
             f"Gates: {pr.get('gates')}\n"
             f"Factors JSON:\n{json.dumps(_jsonable(pr.get('factors')), ensure_ascii=False, indent=2)}"
         )
-    if extra.get("muhurtham"):
-        extra_sections.append(
-            "## Extra: Muhurtham search (already computed)\n"
-            + json.dumps(_jsonable(extra["muhurtham"][:15]), ensure_ascii=False, indent=2)
-        )
+    if extra.get("full_match"):
+        extra_sections.append(match_section(extra["full_match"]))
     if extra.get("panchangam"):
         extra_sections.append(
             "## Extra: Civic panchangam (already computed)\n"
             + json.dumps(_jsonable(extra["panchangam"]), ensure_ascii=False, indent=2)
-        )
-    if extra.get("kp"):
-        extra_sections.append(
-            "## Extra: KP / Prashna (already computed — do not blend into Parashari yogas)\n"
-            + json.dumps(_jsonable(extra["kp"]), ensure_ascii=False, indent=2)
         )
 
     header = (
@@ -184,22 +169,22 @@ def build_chat_prompt(
         "ALREADY computed by a deterministic engine (Skyfield + JPL DE421 + Lahiri/selected ayanamsa). "
         "The JSON and lists below are the source of truth.\n\n"
         "HARD RULES FOR YOU:\n"
-        "1. Do not invent or alter longitudes, houses, pada, dasa dates, bindus, shadbala, or scores.\n"
+        "1. Do not invent or alter longitudes, houses, pada, dasa dates, or scores.\n"
         "2. If you explain a yoga/dosha/porutham factor, quote the given rule_id, conditions, source, and confidence.\n"
         "3. If a rule is listed as NOT FIRED or CANCELLED, you must not present it as active.\n"
         "4. Never generate, simulate, or role-play a Nadi palm-leaf (Olai Chuvadi) reading. Nadi Jothidam is educational only.\n"
-        "5. Do not blend KP, Panchapakshi, numerology, or Vastu into Parashari yoga results unless the user asks about that separate module.\n"
+        "5. This chart covers Tamil Jyotisha only; do not bring in KP, numerology, Vastu or Panchapakshi.\n"
         "6. This is traditional interpretation, not scientific prediction, and not medical/legal/financial advice.\n"
         "7. Prefer the EASY-ENGLISH PORTRAIT when the user asks who they are, personality, likes, or life themes. "
         "Do not invent extra biography beyond those stitched sentences and the frozen numbers.\n"
-        "8. If the user asks for a number that is missing, say it was not in the engine payload — do not guess.\n"
+        "8. If the user asks for a number that is missing, say it was not in the engine payload, do not guess.\n"
         "9. Characteristic lines are stitched from karaka + house + dignity. They are not new astronomy.\n"
         "10. A short rule catalog for THIS chart (fired, cancelled, and a few always-cited ids) is included. "
         "Do not assume unnamed rules fired.\n"
     )
 
     body = f"""
-# EASY-ENGLISH PORTRAIT (deterministic stitch — not new astronomy)
+# EASY-ENGLISH PORTRAIT (deterministic stitch: not new astronomy)
 {portrait['plain_text']}
 
 # Frozen natal payload
@@ -218,13 +203,13 @@ Moon rasi: {rasi_label(ch['moon_rasi'], lang)}
 {nakshatra_says(ch['moon_nakshatra'], ch['moon_pada'], lang)}
 D9 lagna: {rasi_label(d9.get('lagna'), lang) if d9.get('lagna') else 'n/a'}
 
-## Each graha — characteristic (deterministic stitch)
+## Each graha: characteristic (deterministic stitch)
 {places_txt}
 
 ## Twelve houses and lords
 {lords_txt}
 
-## Vimshottari — current chain
+## Vimshottari: current chain
 Birth balance of {planet_label(bal['lord'], lang)}: {bal['balance_years']:.4f} years
 (Moon in {nak_label(bal['nakshatra'], lang)} pada {bal['pada']}, {bal['fraction_elapsed']*100:.2f}% elapsed).
 {chr(10).join(dasa_lines)}
@@ -256,28 +241,9 @@ Ardha Ashtama={goc['ardha_ashtama_sani'].get('active')}
 Kandaka={goc['kandaka_sani'].get('active')}
 Transits JSON: {json.dumps(_jsonable(goc.get('transits')), ensure_ascii=False)}
 
-## Ashtakavarga
-SAV total = {sav.get('sav_total')} (classical 337). By sign: {sav.get('sarva_named')}
-Caveat: {sav.get('caveat', '')}
-
-## Shadbala (V1 approximation)
-Caveat: {shad.get('caveat')}
-{json.dumps(_jsonable(shad.get('planets')), ensure_ascii=False, indent=2)}
-
-## Jaimini (separate school — do not mix into Chevvai)
-{json.dumps(_jsonable(jaim), ensure_ascii=False, indent=2)}
-
-## Panchapakshi (separate Tamil clock — do not mix into dasa)
-Birth bird: {bird.get('ta') if ta else bird.get('en')} id={bird.get('id')}
-Today caveat: {report['panchapakshi']['today'].get('caveat')}
-Slots: {json.dumps(_jsonable(report['panchapakshi']['today'].get('slots')), ensure_ascii=False)}
-
-## Namakaranam syllable (letters only — not a Nadi name)
-{json.dumps(_jsonable(naming), ensure_ascii=False)}
-
-## Pariharam gem logic (functional benefic + weak only)
-{json.dumps(_jsonable(gems), ensure_ascii=False, indent=2)}
-Caveat: {report['pariharam'].get('caveat')}
+## Life areas (already judged with rule BHAVA_JUDGEMENT_001, timing BHAVA_TIMING_001; confidence medium)
+Verdicts: strong, good, mixed, effort (needs patience). Factor codes cite Phaladeepika ch. 15 verses. House 8 is not read.
+{json.dumps(_jsonable(life), ensure_ascii=False)}
 
 ## Birth-time panchangam
 {json.dumps(_jsonable(report.get('panchangam')), ensure_ascii=False, indent=2)}
@@ -295,3 +261,37 @@ Did not fire: {', '.join(sorted(quiet_ids)) or 'none'}
 {raw_json}
 """
     return header + body
+
+
+def match_section(bundle: dict) -> str:
+    """Full horoscope marriage match (engine/marriage.py), frozen for an outside AI."""
+    m = bundle["match"]
+    lines = ["## Extra: Full horoscope marriage match (already computed: do not recompute)"]
+    star = bundle.get("star") or {}
+    if star:
+        lines.append(f"Star match: {star.get('passed')}/{star.get('total')} (schema {star.get('schema')}); gates {star.get('gates')}")
+    for c in m["checks"]:
+        lines.append(f"- {c['rule_id']}: status={c['status']} reason={c.get('reason')} confidence={c.get('confidence')} "
+                     f"sources={', '.join(c.get('sources', []))}")
+        for cav in c.get("caveats", []):
+            lines.append(f"  caveat: {cav}")
+    lines.append("Low confidence checks are for discussion only and must not be presented as deciding the match.")
+    lines.append("Full match JSON:")
+    lines.append(json.dumps(_jsonable(m), ensure_ascii=False, indent=2))
+    return "\n".join(lines)
+
+
+def build_match_prompt(bundle: dict, lang: str = "en") -> str:
+    """Copy for AI text when only a marriage match was checked (no own horoscope)."""
+    head = (
+        "You are a careful assistant explaining a Tamil marriage match (jathaga porutham) that was ALREADY "
+        "computed by a deterministic engine. The data below is the source of truth.\n\n"
+        "HARD RULES FOR YOU:\n"
+        "1. Do not invent or recompute positions, scores, houses or dates.\n"
+        "2. When you explain a check, quote its rule_id, status, sources and confidence.\n"
+        "3. Checks marked confidence=low are for discussion only; never present them as deciding the match.\n"
+        "4. This is traditional interpretation, not prediction, and not medical, legal or financial advice.\n"
+        "5. Never frighten the reader. Say clearly where schools disagree.\n"
+        f"6. Answer in {'Tamil' if lang == 'ta' else 'the language the user writes in'}, in simple words.\n\n"
+    )
+    return head + match_section(bundle)

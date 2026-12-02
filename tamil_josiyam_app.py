@@ -1,736 +1,668 @@
-"""Tamil Josiyam Engine — Streamlit UI. All numbers come from the calculation engine."""
+"""Tamil Josiyam: Streamlit UI. All numbers come from the calculation engine.
 
-from __future__ import annotations  # language-aware glossary + AI prompt export
+Layout: a header band, then five sections picked from a pill bar
+(My horoscope, Marriage match, Today, Ask your own AI, Word list). Only the chosen section runs, which keeps reruns fast. Each result
+opens with an 'In simple words' note and a picture graph; technical tables sit
+in collapsed panels for people who want them.
+"""
 
+from __future__ import annotations
 
-from datetime import datetime, date, time
+from datetime import date, datetime, time
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import re
 
 import streamlit as st
 
-from tamil_josiyam.data.cities import CITIES
-from tamil_josiyam.data.nakshatras import NAKSHATRAS
-from tamil_josiyam.data.rules_catalog import RULES
+from tamil_josiyam.data import places
 from tamil_josiyam.data.glossary import TERMS, categories
-from tamil_josiyam.engine.pipeline import full_report
-from tamil_josiyam.engine.porutham import match_porutham
-from tamil_josiyam.engine.muhurtham import search_muhurtham
-from tamil_josiyam.engine.kp import prashna_kp
-from tamil_josiyam.engine.intent import route
+from tamil_josiyam.data.rule_names import rule_name
+from tamil_josiyam.data.tamil_calendar import KARANA_TAMIL, YOGA_TAMIL
+from tamil_josiyam.data.nakshatras import NAKSHATRAS
+from tamil_josiyam.data.rasis import RASIS
+from tamil_josiyam.engine.characteristics import house_lord_says
+from tamil_josiyam.engine.chart import build_chart
+from tamil_josiyam.engine.chat_prompt import build_chat_prompt, build_match_prompt
+from tamil_josiyam.engine.ephemeris import AYANAMSA_LABELS, AYANAMSA_MODES
 from tamil_josiyam.engine.explainer import DISCLAIMER_EN, DISCLAIMER_TA
-from tamil_josiyam.engine.characteristics import (
-    dignity_rows, house_lord_says, lagna_says, nakshatra_says, yoga_paragraphs,
-)
-from tamil_josiyam.engine.chat_prompt import build_chat_prompt
+from tamil_josiyam.engine.panchangam import compute_panchangam
+from tamil_josiyam.engine.pipeline import full_report
 from tamil_josiyam.engine.portrait import build_portrait
-from tamil_josiyam.related import name_number, birth_number, vastu_guidance, NADI_EDUCATION
+from tamil_josiyam.engine.about_you import about_you
+from tamil_josiyam.engine.life_reading import read_area, read_life
+from tamil_josiyam.engine.marriage import full_match
+from tamil_josiyam.engine.porutham import match_porutham
+from tamil_josiyam.ui import about_view, details_view, graphs, life_view, match_view, plain, report_pdf
+from tamil_josiyam.ui.highlight import hl, points
+from tamil_josiyam.ui.pictures import rishi_on_paper, rishi_svg
+from tamil_josiyam.ui.explain import render_term_list, words_explained
 from tamil_josiyam.ui.i18n import (
-    GENDERS, TIME_CONF, current_lang, event_options, nak_en, nak_label, nak_options,
+    GENDERS, TIME_CONF, current_lang, nak_en, nak_label, nak_options,
     planet_label, profile_options, rasi_en, rasi_label, rasi_options, t,
 )
-from tamil_josiyam.ui.theme import CSS, brand_header_html
-from tamil_josiyam.ui.icons import empty_block, icon, icon_rail, section_head
-from tamil_josiyam.ui.explain import render_term_list, term_dropdown
-from tamil_josiyam.viz.charts import (
-    south_indian_svg, north_indian_svg, dasa_gantt_svg, nakshatra_wheel_svg, grah_maitri_svg,
-    ashtakavarga_bar_svg, shadbala_bar_svg, dasa_years_svg, porutham_strip_svg,
-    muhurtham_score_svg, day_windows_svg, gochara_bars_svg, panchapakshi_slots_svg,
-)
+from tamil_josiyam.ui.icons import icon
+from tamil_josiyam.ui.theme import CSS, brand_header_html, section_title
+from tamil_josiyam.viz.charts import grah_maitri_svg, nakshatra_wheel_svg, north_indian_svg, south_indian_svg
 
 ASSETS = Path(__file__).resolve().parent / "tamil_josiyam" / "ui" / "assets"
 _PAGE_ICON = ASSETS / "app-mark.png"
 
 st.set_page_config(
-    page_title="Tamil Josiyam | தமிழ் ஜோசியம்",
+    page_title="Tamil Josiyam · தமிழ் ஜோசியம்",
     page_icon=str(_PAGE_ICON) if _PAGE_ICON.exists() else None,
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-qp = str(st.query_params.get("lang", ""))
-if qp in ("ta", "en"):
-    if st.session_state.get("ui_lang") != qp:
-        st.session_state.ui_lang = qp
+SECTIONS = ["chart", "match", "panchang", "ask", "words"]
+SECTION_ICONS = {
+    "chart": ":material/grid_view:", "match": ":material/favorite:", "panchang": ":material/wb_sunny:",
+
+    "ask": ":material/forum:", "words": ":material/menu_book:",
+}
+PLANET_ORDER = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+# glossary groups that belonged to tools this app no longer offers
+HIDDEN_WORD_GROUPS = {"pariharam", "temple", "related", "jaimini", "kp", "strength", "panchapakshi", "nadi"}
+
+# --- language + section come from the URL so links can be shared
+qp_lang = str(st.query_params.get("lang", ""))
+if qp_lang in ("ta", "en"):
+    if st.session_state.get("ui_lang") != qp_lang:
+        st.session_state.ui_lang = qp_lang
 elif "ui_lang" not in st.session_state:
     st.session_state.ui_lang = "ta"
+if "section" not in st.session_state:
+    qp_s = str(st.query_params.get("s", ""))
+    st.session_state.section = qp_s if qp_s in SECTIONS else "chart"
 
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
-
-
-def _on_lang_change() -> None:
-    st.query_params["lang"] = st.session_state.ui_lang
-
-
-def _svg(markup: str) -> None:
-    st.markdown(f'<div class="chart-frame">{markup}</div>', unsafe_allow_html=True)
-
-
-def _heading(icon_name: str, title: str, term: str | None = None) -> None:
-    st.markdown(section_head(icon_name, title), unsafe_allow_html=True)
-    if term:
-        term_dropdown(term, current_lang())
-
-
-def _empty(msg: str | None = None) -> None:
-    art = ASSETS / "empty-kolam.png"
-    if art.exists():
-        left, mid, right = st.columns([2, 1, 2])
-        with mid:
-            st.image(str(art), width=132)
-    st.markdown(empty_block(msg or t("empty_hint")), unsafe_allow_html=True)
-
-
-def _esc_html(s) -> str:
-    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def _kv(rows: list[tuple[str, str]]) -> None:
-    inner = "".join(
-        f"<div><strong>{_esc_html(k)}</strong> — {_esc_html(v)}</div>"
-        for k, v in rows if v not in (None, "")
-    )
-    if inner:
-        st.markdown(f'<div class="kv">{inner}</div>', unsafe_allow_html=True)
-
-
-def _snap_cards(items: list[tuple[str, str, str]]) -> None:
-    cards = []
-    for label, value, sub in items:
-        sub_html = f'<div class="snap-sub">{_esc_html(sub)}</div>' if sub else ""
-        cards.append(
-            f'<div class="snap-card"><div class="snap-label">{_esc_html(label)}</div>'
-            f'<div class="snap-value">{_esc_html(value)}</div>{sub_html}</div>'
-        )
-    st.markdown(f'<div class="snap-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
-
-
-def _render_portrait(report: dict, ui_lang: str) -> None:
-    port = build_portrait(report, ui_lang)
-    chunks = []
-    for sec in port["sections"]:
-        paras = "".join(f"<p>{_esc_html(p)}</p>" for p in sec["paragraphs"])
-        chunks.append(
-            f'<div class="portrait-block"><h4>{_esc_html(sec["title"])}</h4>{paras}</div>'
-        )
-    chunks.append(f'<p class="portrait-foot">{_esc_html(port["footer"])}</p>')
-    st.markdown("".join(chunks), unsafe_allow_html=True)
-
+# Birth details are personal: stop the browser from remembering what was typed in any field
+# (Streamlit only offers this switch on text inputs). Fixed script, no user text in it.
+st.html("""<script>
+(() => {
+  const off = () => document.querySelectorAll("input").forEach(i => i.setAttribute("autocomplete", "off"));
+  off(); new MutationObserver(off).observe(document.body, {childList: true, subtree: true});
+})();
+</script>""", unsafe_allow_javascript=True)
 
 # JPL DE421 kernel span (NAIF de421.bsp): 1899-07-29 to 2053-10-09.
 DE421_MIN_DATE = date(1900, 1, 1)
 DE421_MAX_DATE = date(2053, 10, 9)
 
 
-def _date_input(label: str, value: date, key: str):
-    return st.date_input(
-        label, value=value, min_value=DE421_MIN_DATE, max_value=DE421_MAX_DATE, key=key,
+# ------------------------------------------------------------------ cached engine calls
+# birth details stay in server memory at most an hour (see the privacy note); never on disk
+@st.cache_data(max_entries=300, ttl=3600, show_spinner=False)
+def cached_report(**kw) -> dict:
+    return full_report(**kw)
+
+
+@st.cache_data(max_entries=300, show_spinner=False)
+def cached_panchangam(d: date, tz: str, lat: float, lon: float) -> dict:
+    return compute_panchangam(datetime.combine(d, time(12, 0)), tz, lat, lon)
+
+
+@st.cache_data(max_entries=100, ttl=3600, show_spinner=False)
+def cached_full_match(bride: tuple, groom: tuple, wedding: date) -> dict:
+    """bride / groom: (datetime, tz, lat, lon, place). Returns both reports, the star match and the full match."""
+    reps = []
+    for who, (dt, tz, lat, lon, place) in (("bride", bride), ("groom", groom)):
+        reps.append(full_report(name=who, dt_local=dt, tz_name=tz, lat=lat, lon=lon, place_name=place,
+                                gender="female" if who == "bride" else "male"))
+    b, g = reps
+    star = match_porutham(b["chart"]["moon_nakshatra"], g["chart"]["moon_nakshatra"],
+                          b["chart"]["moon_rasi"], g["chart"]["moon_rasi"])
+    m = full_match(b, g, star_match=star, start=datetime.combine(wedding, time(12, 0)))
+    return {"bride": b, "groom": g, "star": star, "match": m, "wedding": wedding}
+
+
+@st.cache_data(max_entries=300, show_spinner=False)
+def cached_porutham(bn: str, gn: str, br: str, gr: str, schema: str, profile: str) -> dict:
+    return match_porutham(bn, gn, br, gr, schema=schema, profile=profile)
+
+
+# ------------------------------------------------------------------ small render helpers
+def html(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def svg(markup: str) -> None:
+    html(f'<div class="chart-frame rise">{markup}</div>')
+
+
+def _safe_file(name: str) -> str:
+    """A download name from typed text: letters, digits and dashes only."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "jathagam"
+
+
+def pdf_button(make, file_name: str) -> None:
+    """Build the PDF only when asked; it takes about a second."""
+    st.caption(t("pdf_cap"))
+    st.download_button(t("pdf_download"), data=make, file_name=file_name, mime="application/pdf",
+                       icon=":material/picture_as_pdf:", on_click="ignore")
+
+
+def heading(title: str, sub: str | None = None) -> None:
+    html(section_title(plain.esc(title), plain.esc(sub) if sub else None))
+
+
+def sub_heading(text: str) -> None:
+    html(f'<div class="sub-h">{plain.esc(text)}</div>')
+
+
+def empty(msg: str) -> None:
+    html(f'<div class="empty-state rise">{rishi_on_paper(110)}<p>{plain.esc(msg)}</p></div>')
+
+
+def facts(rows: list[tuple[str, str, str, bool]]) -> None:
+    """Small fact tiles: (label html, value, note, highlighted)."""
+    tiles = "".join(
+        f'<div class="fact rise{" on" if on else ""}" style="--i:{i}"><div class="f-k">{label}</div>'
+        f'<div class="f-v">{plain.esc(value)}</div>'
+        + (f'<div class="f-s">{plain.esc(note)}</div>' if note else "") + "</div>"
+        for i, (label, value, note, on) in enumerate(rows)
     )
+    html(f'<div class="facts">{tiles}</div>')
 
 
-st.radio(
-    t("language"),
-    options=["ta", "en"],
-    format_func=lambda x: "தமிழ்" if x == "ta" else "English",
-    key="ui_lang",
-    on_change=_on_lang_change,
-    horizontal=True,
-)
+def date_input(label: str, value: date, key: str):
+    return st.date_input(label, value=value, min_value=DE421_MIN_DATE, max_value=DE421_MAX_DATE,
+                         key=key, format="DD/MM/YYYY")
 
-st.markdown(
-    brand_header_html(t("app_title"), t("app_caption"), t("brand_kicker")),
-    unsafe_allow_html=True,
-)
 
+def time_picker(label: str, default: time, key: str) -> time:
+    """Hour, minute and AM/PM typed or stepped directly, instead of a long dropdown of times."""
+    st.markdown(f"<div class='tp-label'>{plain.esc(label)}</div>", unsafe_allow_html=True)
+    h, m, ap = st.columns([1, 1, 1.3])
+    hour = h.number_input(t("hour"), 1, 12, (default.hour % 12) or 12, key=f"{key}_h")
+    minute = m.number_input(t("minute"), 0, 59, default.minute, key=f"{key}_m")
+    half = ap.radio(t("am_pm"), ["AM", "PM"], index=1 if default.hour >= 12 else 0, key=f"{key}_ap",
+                    horizontal=True, format_func=lambda x: t("am", lang) if x == "AM" else t("pm", lang))
+    return time((int(hour) % 12) + (12 if half == "PM" else 0), int(minute))
+
+
+def place_picker(label: str, key: str, default: str = "Chennai") -> dict | None:
+    """Type any town or village (English or Tamil) and tap the right one; or give map coordinates."""
+    q = st.text_input(label, default, key=f"{key}_q", placeholder=t("place_ph"), max_chars=80, autocomplete="off")
+    found = places.search(q) if q else ()
+    pick = None
+    if len(found) == 1:
+        pick = found[0]
+    elif found:
+        i = st.pills(t("place_pick"), list(range(len(found))), default=0, key=f"{key}_pick_{q}",
+                     format_func=lambda i: places.label(found[i], lang), label_visibility="collapsed")
+        pick = found[0 if i is None else i]
+    if len(found) == 1:
+        st.caption(f"📍 {places.label(pick, lang)} · {pick['tz']}")
+    with st.expander(t("place_coords"), icon=":material/my_location:"):
+        use = st.checkbox(t("place_use_coords"), key=f"{key}_use")
+        a, b = st.columns(2)
+        lat = a.number_input(t("latitude"), -90.0, 90.0, pick["lat"] if pick else 13.0827, format="%.4f", key=f"{key}_lat")
+        lon = b.number_input(t("longitude"), -180.0, 180.0, pick["lon"] if pick else 80.2707, format="%.4f", key=f"{key}_lon")
+    if use:
+        tz = places.timezone_at(lat, lon)
+        if not tz:
+            st.warning(t("place_no_tz"), icon=":material/public_off:")
+            return None
+        pick = {"name": f"{lat:.4f}, {lon:.4f}", "ta": "", "lat": lat, "lon": lon, "tz": tz, "country": ""}
+    if not pick:
+        st.warning(t("place_none"), icon=":material/travel_explore:")
+        return None
+    if use:
+        st.caption(f"📍 {pick['name']} · {pick['tz']}")
+    return {"name": pick["name"], "lat": pick["lat"], "lon": pick["lon"], "tz": pick["tz"]}
+
+
+# ------------------------------------------------------------------ header + nav
+def _on_lang_change() -> None:
+    st.query_params["lang"] = st.session_state.ui_lang
+
+
+_, lang_col = st.columns([5, 2])
+with lang_col:
+    st.radio(
+        t("language"), options=["ta", "en"],
+        format_func=lambda x: "தமிழ்" if x == "ta" else "English",
+        key="ui_lang", on_change=_on_lang_change, horizontal=True, label_visibility="collapsed",
+    )
 lang = current_lang()
 st.query_params["lang"] = lang
-st.markdown(
-    icon_rail([
-        ("si-chart", t("tab_jathagam")),
-        ("users", t("tab_portrait")),
-        ("hourglass", t("tab_dasa")),
-        ("star", t("tab_yoga")),
-        ("heart", t("tab_porutham")),
-        ("calendar", t("tab_panchangam")),
-        ("clock", t("tab_muhurtham")),
-        ("wheel", t("tab_gochara")),
-        ("bird", t("tab_panchapakshi")),
-        ("compass", t("tab_kp")),
-        ("type", t("tab_namakaranam")),
-        ("landmark", t("tab_pariharam")),
-        ("kolam", t("tab_nadi")),
-        ("hash", t("tab_related")),
-        ("scale", t("tab_rules")),
-        ("book", t("tab_glossary")),
-        ("link", t("tab_share")),
-        ("message", t("tab_intent")),
-    ]),
-    unsafe_allow_html=True,
+
+html(brand_header_html(t("app_title"), t("app_caption"), t("brand_kicker"), mark=rishi_svg(132), note=plain.esc(t("header_note"))))
+
+st.segmented_control(
+    t("nav_label"), SECTIONS, key="section", label_visibility="collapsed",
+    format_func=lambda s: f"{SECTION_ICONS[s]} {t('nav_' + s, lang)}",
 )
-st.markdown(
-    f'<p class="icon-credit">{icon("globe", 14)} {t("icon_credit")}</p>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    f'<div class="disclaimer">{icon("info", 16)} '
-    f'{DISCLAIMER_TA if lang == "ta" else DISCLAIMER_EN}</div>',
-    unsafe_allow_html=True,
-)
+section = st.session_state.get("section") or "chart"
+st.query_params["s"] = section
 
 
-def _person_form(prefix: str):
-    c1, c2, c3 = st.columns(3)
-    gender_labels = {g: t(f"gender_{g}") for g in GENDERS}
-    conf_labels = {
-        "exact": t("conf_exact"),
-        "approximate": t("conf_approx"),
-        "unknown": t("conf_unknown"),
-    }
-    with c1:
-        name = st.text_input(t("name"), "Example", key=f"{prefix}_name")
-        gender = st.selectbox(
-            t("gender"), GENDERS, format_func=lambda g: gender_labels[g], key=f"{prefix}_g",
-        )
-    with c2:
-        d = _date_input(t("date"), date(1990, 5, 15), key=f"{prefix}_d")
-        st.caption(t("date_range_note"))
-        tm = st.time_input(t("time"), time(9, 30), key=f"{prefix}_t")
-        conf = st.selectbox(
-            t("time_confidence"), TIME_CONF, format_func=lambda c: conf_labels[c], key=f"{prefix}_c",
-        )
-    with c3:
-        city = st.selectbox(t("place"), list(CITIES), key=f"{prefix}_city")
-        ayan = st.selectbox(t("ayanamsa"), ["lahiri", "lahiri_crc1956", "kp", "raman"], key=f"{prefix}_ay")
-        node = st.selectbox(t("nodes"), ["mean", "true"], key=f"{prefix}_node")
-    place = CITIES[city]
-    dt = datetime.combine(d, tm)
+# ================================================================== MY HOROSCOPE
+def birth_form() -> dict | None:
+    conf_labels = {"exact": t("conf_exact"), "approximate": t("conf_approx"), "unknown": t("conf_unknown")}
+    with st.container():
+        c1, c2 = st.columns(2)
+        with c1:
+            name = st.text_input(t("name"), st.session_state.get("last_name", ""), placeholder=t("name_ph"),
+                                 max_chars=60, autocomplete="off")
+            d = date_input(t("date"), date(1990, 5, 15), key="j_d")
+            tm = time_picker(t("time"), time(9, 30), key="j_t")
+        with c2:
+            place = place_picker(t("place"), "j_city")
+            conf = st.selectbox(t("time_confidence"), TIME_CONF, format_func=lambda c: conf_labels[c], key="j_c")
+            gender = st.selectbox(t("gender"), GENDERS, format_func=lambda g: t(f"gender_{g}", lang), key="j_g")
+        with st.expander(t("advanced"), icon=":material/tune:"):
+            a1, a2 = st.columns(2)
+            ayan = a1.selectbox(t("ayanamsa"), list(AYANAMSA_MODES), key="j_ay",
+                                format_func=lambda m: AYANAMSA_LABELS.get(m, m), help=plain.easy("AYANAMSA", lang))
+            node = a2.selectbox(t("nodes"), ["mean", "true"], key="j_node", help=t("nodes_help"))
+        submitted = st.button(t("compute"), type="primary", icon=":material/auto_awesome:", disabled=place is None)
+    if not submitted:
+        return None
+    st.session_state.last_name = name
     return dict(
-        name=name, dt_local=dt, tz_name=place["tz"], lat=place["lat"], lon=place["lon"],
-        gender=gender, time_confidence=conf, ayanamsa_mode=ayan, node_type=node, place_name=city,
-        lang=lang,
+        name=name, dt_local=datetime.combine(d, tm), tz_name=place["tz"], lat=place["lat"],
+        lon=place["lon"], gender=gender, time_confidence=conf, ayanamsa_mode=ayan, node_type=node,
+        place_name=place["name"], lang=lang,
     )
 
 
-tabs = st.tabs([
-    t("tab_jathagam"), t("tab_portrait"), t("tab_dasa"), t("tab_yoga"), t("tab_porutham"),
-    t("tab_panchangam"), t("tab_muhurtham"), t("tab_gochara"), t("tab_panchapakshi"),
-    t("tab_kp"), t("tab_namakaranam"), t("tab_pariharam"), t("tab_nadi"), t("tab_related"),
-    t("tab_rules"), t("tab_glossary"), t("tab_share"), t("tab_intent"),
-])
-(
-    tab_chart, tab_you, tab_dasa, tab_yoga, tab_match, tab_panch, tab_muhur,
-    tab_gochara, tab_pakshi, tab_kp, tab_name, tab_remedy, tab_nadi,
-    tab_related, tab_rules, tab_terms, tab_share, tab_ask,
-) = tabs
+def render_portrait(rep: dict) -> None:
+    port = build_portrait(rep, lang)
+    chunks = []
+    for i, sec in enumerate(port["sections"]):
+        body = points([hl(p) for p in sec["paragraphs"]])
+        chunks.append(f'<div class="portrait-block rise" style="--i:{i}"><h4>{plain.esc(sec["title"])}</h4>{body}</div>')
+    chunks.append(f'<p class="portrait-foot">{plain.esc(port["footer"])}</p>')
+    html("".join(chunks))
 
-with tab_chart:
-    _heading("si-chart", t("tab_jathagam"), "CHART_BIRTH")
-    inp = _person_form("j")
-    if st.button(t("compute"), key="go_chart"):
-        with st.spinner(t("computing")):
-            st.session_state["report"] = full_report(**inp)
+
+def _sign_index(sign: str) -> int:
+    return next(r["index"] for r in RASIS if r["en"] == sign)
+
+
+def section_chart() -> None:
     rep = st.session_state.get("report")
+    with st.expander(t("change_details") if rep else t("enter_details"), expanded=not rep,
+                     icon=":material/edit_calendar:"):
+        inp = birth_form()
+    if inp:
+        with st.spinner(t("computing")):
+            st.session_state.report = cached_report(**inp)
+            st.session_state.report_input = {"name": inp["name"], "place": inp["place_name"],
+                                             "dt": inp["dt_local"]}
+        st.rerun()  # collapse the form now that there is a result
     if not rep:
-        _empty()
-    else:
-        ch = rep["chart"]
-        st.markdown(icon_rail([
-            ("sun", t("lagna")),
-            ("moon", t("moon")),
-            ("star", t("nakshatra")),
-            ("compass", t("ayanamsa")),
-        ]), unsafe_allow_html=True)
-        _snap_cards([
-            (t("lagna"), rasi_label(ch["lagna"]["rasi"]), ch["lagna"]["dms"]),
-            (t("moon"), rasi_label(ch["moon_rasi"]), ""),
-            (t("nakshatra"), nak_label(ch["moon_nakshatra"]), f"{t('pada')} {ch['moon_pada']}"),
-            (t("ayanamsa"), ch["settings"]["ayanamsa_mode"], f"{ch['settings']['ayanamsa_deg']:.4f}°"),
-        ])
-        st.caption(f"{t('place')}: {inp.get('place_name', '')} · {ch['settings']['backend']}")
-        term_dropdown("LAGNA", lang, lagna_says(ch["lagna"]["rasi"], ch["lagna"]["dms"], lang))
-        term_dropdown("RASI", lang, f"{rasi_label(ch['moon_rasi'])}")
-        term_dropdown("NAKSHATRA", lang, nakshatra_says(ch["moon_nakshatra"], ch["moon_pada"], lang))
-        term_dropdown("LAHIRI", lang, f"{ch['settings']['ayanamsa_mode']} = {ch['settings']['ayanamsa_deg']:.4f}°")
-        term_dropdown("PADA", lang, f"{t('pada')} {ch['moon_pada']}")
-        style = st.radio(
-            t("chart_style"),
-            [t("south_indian"), t("north_indian")],
-            horizontal=True,
-            key="chart_style",
-        )
+        empty(t("empty_chart"))
+        return
+
+    ch = rep["chart"]
+    meta = st.session_state.get("report_input") or {}
+    who = meta.get("name")
+    title = t("chart_of", name=who) if who else t("your_horoscope")
+    born = meta.get("dt") or datetime.fromisoformat(ch["person"]["dt_local"])
+    when = born.strftime("%d.%m.%Y, %H:%M") if lang == "ta" else born.strftime("%d %b %Y, %I:%M %p").lstrip("0")
+    heading(title, f"{when} · {meta.get('place') or ch['person'].get('place', '')}")
+    html(plain.simple_box(plain.chart_summary(rep, lang), lang))
+    html(plain.big_three(ch, lang))
+    pdf_button(lambda: report_pdf.horoscope_pdf(rep, lang, who or "", meta.get("place") or ""),
+               f"horoscope-{_safe_file(who or 'jathagam')}-{lang}.pdf")
+    sub_heading(t("details_title"))
+    st.caption(t("details_cap"))
+    html(details_view.render_details(rep, lang))
+    sub_heading(t("about_title"))
+    st.caption(t("about_cap"))
+    html(about_view.render_about(about_you(rep), lang))
+    sub_heading(t("areas_title"))
+    st.caption(t("areas_cap"))
+    html(life_view.render_areas(read_life(rep), lang))
+
+    tabs = st.tabs([t("tab_overview"), t("tab_chart_pic"), t("tab_planets"), t("tab_periods"),
+                    t("tab_yoga"), t("tab_transits")])
+
+    with tabs[0]:
+        st.caption(t("portrait_cap"))
+        render_portrait(rep)
+
+    with tabs[1]:
+        style = st.radio(t("chart_style"), [t("south_indian"), t("north_indian")], horizontal=True, key="chart_style")
+        st.caption(t("chart_pic_help"))
         left, right = st.columns(2)
         with left:
-            svg = south_indian_svg(ch, lang=lang) if style == t("south_indian") else north_indian_svg(ch, lang=lang)
-            _svg(svg)
+            svg(south_indian_svg(ch, lang=lang) if style == t("south_indian") else north_indian_svg(ch, lang=lang))
         with right:
-            _svg(nakshatra_wheel_svg(ch, lang=lang))
-        st.dataframe([{
-            t("graha"): planet_label(p["planet"]),
-            t("rasi"): rasi_label(p["rasi"]),
-            t("lon"): p["dms"],
-            t("nakshatra"): nak_label(p["nakshatra"]),
-            t("pada"): p["pada"],
-            t("house_ws"): p["house_whole_sign"],
-            t("house_pl"): p["house_placidus"],
-            t("retro"): p["retrograde"],
-        } for p in ch["planets"]], width="stretch", hide_index=True)
-        st.write(f"**{t('char_planets')}**")
-        for row in dignity_rows(ch, lang):
-            pid = {
-                "Sun": "PLANET_SUN", "Moon": "PLANET_MOON", "Mars": "PLANET_MARS",
-                "Mercury": "PLANET_MERCURY", "Jupiter": "PLANET_JUPITER", "Venus": "PLANET_VENUS",
-                "Saturn": "PLANET_SATURN", "Rahu": "PLANET_RAHU", "Ketu": "PLANET_KETU",
-            }[row["planet"]]
-            term_dropdown(pid, lang, row["text"])
-        _heading("compare", t("grah_maitri"), "GRAH_MAITRI")
-        _svg(grah_maitri_svg(rep["dignity"]["grah_maitri"], lang=lang))
-        c_lords, c_d9 = st.columns(2)
-        with c_lords:
-            _heading("home", t("house_lords"), "BHAVA")
-            st.dataframe([{
-                t("house_ws"): row["house"],
-                t("rasi"): rasi_label(row["rasi"]),
-                t("lord"): planet_label(row["lord"]),
-                t("lord_house"): row["lord_house"],
-                t("meaning"): row["signification_ta"] if lang == "ta" else row["signification_en"],
-            } for row in ch["lords"]], width="stretch", hide_index=True)
-            st.write(f"**{t('char_houses')}**")
-            for row in ch["lords"]:
-                term_dropdown(f"HOUSE_{row['house']}", lang, house_lord_says(row, lang))
-        with c_d9:
-            _heading("layers", t("navamsa"), "CHART_NAVAMSA")
+            svg(nakshatra_wheel_svg(ch, lang=lang))
+        with st.expander(t("navamsa"), icon=":material/layers:"):
+            st.caption(plain.easy("CHART_NAVAMSA", lang))
             d9 = rep["vargas"]["D9"]
             st.caption(f"{t('d9_lagna')}: {rasi_label(d9['lagna'])}")
             st.dataframe([{
-                t("graha"): planet_label(p["planet"]),
-                t("rasi"): rasi_label(p["rasi"]),
-                t("house_ws"): p["house"],
-                t("retro"): p["retrograde"],
+                t("graha"): planet_label(p["planet"]), t("rasi"): rasi_label(p["rasi"]),
+                t("house_ws"): p["house"], t("retro"): p["retrograde"],
             } for p in d9["planets"]], width="stretch", hide_index=True)
-        _heading("bar-chart", t("shadbala"), "SHADBALA")
-        st.caption(rep["shadbala"]["caveat"])
-        _svg(shadbala_bar_svg(rep["shadbala"]["planets"], lang=lang))
-        st.dataframe(
-            [{t("graha"): planet_label(k), **v} for k, v in rep["shadbala"]["planets"].items()],
-            width="stretch", hide_index=True,
-        )
-        _heading("bar-chart", t("ashtakavarga"), "ASHTAKAVARGA")
-        _svg(ashtakavarga_bar_svg(rep["ashtakavarga"]["sarva_named"], lang=lang))
-        st.caption(t("sav_total", n=rep["ashtakavarga"]["sav_total"]))
-        _heading("compass", t("jaimini"), "JAIMINI")
-        ck = rep["jaimini"]["karakas"]
-        mapping = ck.get("karakas") or {}
-        _kv([
-            (
-                name,
-                f"{planet_label(rec['planet'])} · {rasi_label(rec['rasi'])} · {float(rec['degree_in_sign']):.2f}°",
-            )
-            for name, rec in mapping.items()
-            if isinstance(rec, dict) and rec.get("planet")
-        ])
-        st.caption(f"{ck.get('scheme', '')} · {ck.get('note', '')}")
-        ar = rep["jaimini"].get("arudha") or {}
-        if ar.get("arudha_lagna") is not None:
-            st.caption(f"AL A1={ar.get('arudha_lagna')} · UL A12={ar.get('upapada')}")
-        _heading("users", t("portrait_title"))
-        st.caption(t("portrait_cap"))
-        _render_portrait(rep, lang)
-        st.caption(t("portrait_more"))
+        with st.expander(t("tech_table"), icon=":material/table_view:"):
+            st.dataframe([{
+                t("graha"): planet_label(p["planet"]), t("rasi"): rasi_label(p["rasi"]), t("lon"): p["dms"],
+                t("nakshatra"): nak_label(p["nakshatra"]), t("pada"): p["pada"],
+                t("house_ws"): p["house_whole_sign"], t("house_pl"): p["house_placidus"], t("retro"): p["retrograde"],
+            } for p in ch["planets"]], width="stretch", hide_index=True)
+            st.caption(f"{t('ayanamsa')}: {AYANAMSA_LABELS.get(ch['settings']['ayanamsa_mode'], '')} = "
+                       f"{ch['settings']['ayanamsa_deg']:.4f}° · {ch['settings']['backend']}")
+        words_explained(["CHART_BIRTH", "SOUTH_INDIAN_CHART", "LAGNA", "RASI", "NAKSHATRA", "PADA",
+                         "CHART_NAVAMSA", "RETROGRADE", "AYANAMSA"], lang)
 
-with tab_you:
-    _heading("users", t("portrait_title"))
-    st.caption(t("portrait_cap"))
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("portrait_need"))
-    else:
-        _render_portrait(rep, lang)
+    with tabs[2]:
+        sub_heading(t("sky_title"))
+        natal = [{"planet": p["planet"], "lon": p["sidereal_lon"], "retro": p["retrograde"]} for p in ch["planets"]]
+        svg(graphs.sky_wheel(natal, lang, lagna_lon=ch["lagna"]["lon"]))
+        html(graphs.planet_key(PLANET_ORDER, lang))
+        st.caption(t("sky_cap"))
+        sub_heading(t("tab_planets"))
+        st.caption(t("planets_help"))
+        digs = {d["planet"]: d["dignity"] for d in rep["dignity"]["dignities"]}
+        html(plain.planet_cards(ch, digs, lang))
+        with st.expander(t("house_lords"), icon=":material/home:"):
+            for row in ch["lords"]:
+                st.markdown(f"**{row['house']}.** {house_lord_says(row, lang)}")
+        with st.expander(t("grah_maitri"), icon=":material/diversity_3:"):
+            st.caption(plain.easy("GRAH_MAITRI", lang))
+            svg(grah_maitri_svg(rep["dignity"]["grah_maitri"], lang=lang))
+        words_explained(["NAVAGRAHA", "BHAVA", "DIGNITY_EXALTED", "DIGNITY_OWN", "DIGNITY_MOOLATRIKONA",
+                         "DIGNITY_DEBILITATED", "COMBUST", "RETROGRADE"], lang)
 
-with tab_dasa:
-    _heading("hourglass", t("dasa_title"), "VIMSHOTTARI")
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("need_chart"))
-    else:
-        _svg(dasa_gantt_svg(rep["dasa_current"], lang=lang))
-        _svg(dasa_years_svg(rep["dasa"]["periods"], lang=lang))
-        st.write(f"**{t('current_chain')}**")
-        st.dataframe([{
-            t("level"): r["level"],
-            t("lord"): planet_label(r["lord"]),
-            t("start"): r["start"],
-            t("end"): r["end"],
-            t("years"): round(float(r["years"]), 4),
-        } for r in rep["dasa_current"]], width="stretch", hide_index=True)
+    with tabs[3]:
+        html(plain.simple_box(plain.dasa_summary(rep, lang), lang))
+        sub_heading(t("chapters_now"))
+        html(graphs.chapter_steps(rep["dasa_current"], lang))
+        sub_heading(t("timeline_title"))
+        birth = datetime.fromisoformat(str(ch["person"]["dt_local"]))
+        svg(graphs.life_timeline(rep["dasa"]["periods"], birth, datetime.now(), lang))
+        st.caption(t("timeline_cap"))
         bal = rep["dasa"]["balance"]
-        st.write(t(
-            "birth_balance",
-            lord=planet_label(bal["lord"]),
-            years=bal["balance_years"],
-            nak=nak_label(bal["nakshatra"]),
-            pada=bal["pada"],
-            pct=bal["fraction_elapsed"] * 100,
-        ))
-        st.caption(t("md_list"))
-        st.dataframe([{
-            t("lord"): planet_label(p["lord"]),
-            t("start"): p["start"].isoformat(sep=" "),
-            t("end"): p["end"].isoformat(sep=" "),
-            t("years"): round(p["years"], 4),
-            t("balance"): p["is_balance"],
-        } for p in rep["dasa"]["periods"][:12]], width="stretch", hide_index=True)
-        term_dropdown("DASA_MAHA", lang)
-        term_dropdown("DASA_ANTARA", lang)
-        term_dropdown("DASA_PRATYANTARA", lang)
+        st.caption(t("birth_balance", lord=planet_label(bal["lord"]), years=bal["balance_years"],
+                     nak=nak_label(bal["nakshatra"]), pada=bal["pada"], pct=bal["fraction_elapsed"] * 100))
+        with st.expander(t("md_list"), icon=":material/table_view:"):
+            st.dataframe([{
+                t("lord"): planet_label(p["lord"]), t("start"): p["start"].strftime("%d.%m.%Y"),
+                t("end"): p["end"].strftime("%d.%m.%Y"), t("years"): round(p["years"], 2),
+            } for p in rep["dasa"]["periods"][:12]], width="stretch", hide_index=True)
+            st.dataframe([{
+                t("level"): r["level"], t("lord"): planet_label(r["lord"]), t("start"): r["start"][:16],
+                t("end"): r["end"][:16], t("years"): round(float(r["years"]), 3),
+            } for r in rep["dasa_current"]], width="stretch", hide_index=True)
+        words_explained(["VIMSHOTTARI", "DASA_MAHA", "DASA_ANTARA", "DASA_PRATYANTARA"], lang)
 
-with tab_yoga:
-    _heading("star", t("tab_yoga"))
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("need_chart_short"))
-    else:
-        che = rep["doshas"]["chevvai"]
-        kala = rep["doshas"]["kalasarpa"]
-        if che.get("active"):
-            che_status = t("active")
-        elif che.get("cancelled"):
-            che_status = t("cancelled")
-        elif che.get("present_from_lagna"):
-            che_status = t("present")
-        else:
-            che_status = t("absent")
-        pit = rep["doshas"].get("pitru") or {}
-        che_sub = f"{t('house_ws')} {che.get('mars_house')}"
-        if che.get("cancelled") and che.get("bhangas"):
-            che_sub = f"bhanga · {che_sub}"
-        _snap_cards([
-            (t("chevvai"), che_status, che_sub),
-            (
-                t("kalasarpa"),
-                t("complete") if kala.get("complete") else t("incomplete"),
-                kala.get("type") or "",
-            ),
-            (t("pitru"), t("present") if pit.get("hits") else t("absent"), ""),
+    with tabs[4]:
+        html(plain.simple_box(plain.dosha_summary(rep, lang), lang))
+        che, kala = rep["doshas"]["chevvai"], rep["doshas"]["kalasarpa"]
+        for cap in (che.get("disclaimer"), kala.get("disclaimer"), (rep["doshas"].get("pitru") or {}).get("disclaimer")):
+            if cap:
+                st.caption(cap)
+        yogas = rep.get("yogas") or []
+        fired = [y["rule_id"] for y in yogas if y.get("fired")]
+        quiet = [y["rule_id"] for y in yogas if not y.get("fired")]
+        if fired:
+            sub_heading(t("yogas_found"))
+            render_term_list(fired, lang)
+        with st.expander(t("yogas_not_found", n=len(quiet)), icon=":material/visibility_off:"):
+            render_term_list(quiet, lang)
+        words_explained(["CHEVVAI_DOSHA", "KALASARPA", "PITRU_DOSHA"], lang)
+
+    with tabs[5]:
+        html(plain.simple_box(plain.gochara_summary(rep, lang), lang))
+        g = rep["gochara"]
+        state = {k: bool(g[k].get("active")) for k in ("sade_sati", "ashtama_sani", "ardha_ashtama_sani", "kandaka_sani")}
+        facts([
+            (plain.tip(t("sade_sati"), "SADE_SATI", lang), t("active") if state["sade_sati"] else t("inactive"), "",
+             state["sade_sati"]),
+            (plain.tip(t("ashtama"), "ASHTAMA_SANI", lang), t("active") if state["ashtama_sani"] else t("inactive"), "",
+             state["ashtama_sani"]),
+            (plain.tip(t("ardha_ashtama"), "ARDHA_ASHTAMA_SANI", lang),
+             t("active") if state["ardha_ashtama_sani"] else t("inactive"), "", state["ardha_ashtama_sani"]),
+            (plain.esc(t("kandaka")), t("active") if state["kandaka_sani"] else t("inactive"), "",
+             state["kandaka_sani"]),
         ])
-        st.caption(che["disclaimer"])
-        st.caption(kala["disclaimer"])
-        if pit.get("disclaimer"):
-            st.caption(pit["disclaimer"])
-        term_dropdown("CHEVVAI_DOSHA", lang, f"{che_status}; house {che.get('mars_house')}")
-        term_dropdown("KALASARPA", lang, f"{'complete' if kala.get('complete') else 'incomplete'}; type={kala.get('type')}")
-        term_dropdown("PITRU_DOSHA", lang, str(pit.get("hits")))
-        st.write(f"**{t('char_yogas')}**")
-        for e in yoga_paragraphs(rep.get("yogas") or [], lang):
-            ctx = f"{t('fired') if e['fired'] else t('quiet')}. {e['tells']}"
-            if e.get("cancelled"):
-                ctx = f"{t('cancelled')}. {e['tells']}"
-            term_dropdown(e["rule_id"], lang, ctx)
+        sub_heading(t("now_title"))
+        moon_sign = ch["moon_rasi"]
+        mi = _sign_index(moon_sign)
+        zone = {RASIS[(mi + k) % 12]["en"] for k in (-1, 0, 1)}
+        now_planets = [{"planet": k, "lon": v["lon"], "retro": v.get("retrograde")}
+                       for k, v in g["transits"].items() if isinstance(v, dict) and v.get("lon") is not None]
+        svg(graphs.sky_wheel(now_planets, lang, highlight=zone, mark_sign=moon_sign, mark_text=t("your_moon")))
+        html(graphs.planet_key(PLANET_ORDER, lang))
+        st.caption(t("now_cap"))
+        with st.expander(t("tech_table"), icon=":material/table_view:"):
+            st.dataframe([{
+                t("graha"): planet_label(k), t("rasi"): rasi_label(v["rasi"]),
+                t("from_moon"): v.get("house_from_moon"), t("from_lagna"): v.get("house_from_lagna"),
+                t("retro"): v.get("retrograde"),
+            } for k, v in g["transits"].items() if isinstance(v, dict) and v.get("rasi")],
+                width="stretch", hide_index=True)
+        words_explained(["GOCHARA", "SADE_SATI", "ASHTAMA_SANI", "ARDHA_ASHTAMA_SANI"], lang)
 
-with tab_match:
-    _heading("heart", t("porutham_title"), "PORUTHAM")
-    st.caption(t("porutham_cap"))
-    st.caption(t("porutham_rasi_cap"))
-    schema = st.selectbox(t("schema"), ["tamil_10_standard_v1", "extended_12_v1"])
-    prof_opts = profile_options()
-    profile = st.selectbox(t("profile"), [p[0] for p in prof_opts], format_func=lambda p: dict(prof_opts)[p])
-    naks = nak_options()
-    rasis = rasi_options()
+
+# ================================================================== MARRIAGE MATCH
+def _star_inputs(who: str, default_nak: int, default_rasi: int) -> tuple[str, str]:
+    nak = nak_en(st.selectbox(t("nakshatra"), nak_options(), index=default_nak, key=f"{who}_nak",
+                              help=plain.easy("NAKSHATRA", lang)))
+    rasi = rasi_en(st.selectbox(t("rasi"), rasi_options(), index=default_rasi, key=f"{who}_rasi",
+                                help=plain.easy("RASI", lang)))
+    return nak, rasi
+
+
+def _birth_inputs(who: str, default: date, default_time: time) -> tuple:
+    d = date_input(t("date"), default, key=f"{who}_d")
+    tm = time_picker(t("time"), default_time, key=f"{who}_t")
+    place = place_picker(t("place"), f"{who}_city")
+    if not place:
+        return None
+    return datetime.combine(d, tm), place["tz"], place["lat"], place["lon"], place["name"]
+
+
+def _star_detail(res: dict) -> None:
+    keys = ["dina", "gana", "mahendra", "sthree_deergha", "yoni", "rasi", "rasi_adhipathi", "vasya", "rajju", "vedha"]
+    if str(res.get("schema", "")).endswith("12_v1"):
+        keys += ["nadi"]
+    html(plain.porutham_checks(res, keys, lang))
+    with st.expander(t("tech_table"), icon=":material/table_view:"):
+        st.dataframe([{t("factor"): rule_name(v.get("rule_id", k), lang), t("match"): v.get("match"),
+                       **{kk: str(vv) for kk, vv in v.items() if kk not in ("match", "rule_id")}}
+                      for k, v in res["factors"].items() if k in keys], width="stretch", hide_index=True)
+        st.caption(res["tier_note"])
+        st.caption(t("porutham_rasi_cap"))
+
+
+def _side_by_side(bundle: dict) -> None:
+    """Both people's details and charts in two columns, so they are easy to compare."""
+    b, g = bundle["bride"], bundle["groom"]
+    names = (t("bride"), t("groom"))
+    sub_heading(t("side_title"))
+    st.caption(t("side_cap"))
+    html(details_view.render_compare(b, g, lang, names))
+    sub_heading(t("side_charts"))
+    for label, pick in ((t("rasi_chart"), lambda r: r["chart"]),
+                        (t("navamsa"), lambda r: {"lagna": {"rasi": r["vargas"]["D9"]["lagna"]},
+                                                  "planets": r["vargas"]["D9"]["planets"]})):
+        st.markdown(f"**{label}**")
+        left, right = st.columns(2)
+        for col, rep_, nm in ((left, b, names[0]), (right, g, names[1])):
+            with col:
+                st.caption(nm)
+                svg(south_indian_svg(pick(rep_), lang=lang, title=label))
+
+
+def section_match() -> None:
+    heading(t("porutham_title"), t("match_sub"))
+    mode = st.radio(t("match_mode"), ["full", "stars"], horizontal=True, key="match_mode",
+                    format_func=lambda m: t("match_mode_full", lang) if m == "full" else t("match_mode_stars", lang))
+    c1, c2 = st.columns(2)
+    if mode == "full":
+        with c1:
+            sub_heading(t("bride"))
+            bride = _birth_inputs("bride", date(1996, 3, 2), time(6, 15))
+        with c2:
+            sub_heading(t("groom"))
+            groom = _birth_inputs("groom", date(1992, 11, 20), time(22, 40))
+        wedding = (date_input(t("wedding_around"), date.today(), key="wed_d")
+                   if st.toggle(t("wedding_known"), key="wed_on") else date.today())
+        if st.button(t("see_porutham"), type="primary", icon=":material/favorite:", disabled=not (bride and groom)):
+            with st.spinner(t("computing_match")):
+                st.session_state.full_match = cached_full_match(bride, groom, wedding)
+                st.session_state.porutham = st.session_state.full_match["star"]
+        bundle = st.session_state.get("full_match")
+        if not bundle:
+            empty(t("empty_match"))
+            return
+        res, m = bundle["star"], bundle["match"]
+        html(graphs.score_ring(res["passed"], res["total"], lang, (res.get("gates") or {}).get("rajju_ok", True)))
+        html(plain.simple_box(match_view.summary_lines(m, res, lang), lang))
+        blocks = match_view.render_full(m, bundle["bride"], bundle["groom"], lang)
+        _side_by_side(bundle)
+        sub_heading(t("full_checks"))
+        st.caption(t("full_checks_sub"))
+        html(blocks["tiles"])
+        html(blocks["cards"])
+        html(blocks["facts"])
+        sub_heading(t("marriage_each"))
+        st.caption(t("marriage_each_cap"))
+        start = datetime.combine(bundle.get("wedding") or date.today(), time(12, 0))
+        mb, mg = read_area("marriage", bundle["bride"], start), read_area("marriage", bundle["groom"], start)
+        html('<div class="areas">'
+             + life_view.card(mb, lang, title_suffix=f" · {t('bride')}")
+             + life_view.card(mg, lang, title_suffix=f" · {t('groom')}") + "</div>")
+        sub_heading(t("together_years"))
+        st.caption(t("together_cap"))
+        html(life_view.overlap_points(life_view.overlap(mb, mg), lang))
+        pdf_button(lambda: report_pdf.match_pdf(bundle, lang, (t("bride"), t("groom"))), f"porutham-{lang}.pdf")
+        sub_heading(t("star_checks"))
+        _star_detail(res)
+        words_explained(["PORUTHAM", "PORUTHAM_RAJJU", "CHEVVAI_DOSHA", "MATCH_PAPA_SAMYAM_001",
+                         "MATCH_DASA_SANDHI_001", "NAVAMSA", "SHASHTASHTAKA"], lang)
+        return
+
+    with c1:
+        sub_heading(t("bride"))
+        bn, br = _star_inputs("bride", 3, 1)
+    with c2:
+        sub_heading(t("groom"))
+        gn, gr = _star_inputs("groom", 12, 5)
+    with st.expander(t("advanced"), icon=":material/tune:"):
+        schema = st.selectbox(t("schema"), ["tamil_10_standard_v1", "extended_12_v1"],
+                              format_func=lambda s: t("schema_10", lang) if s.startswith("tamil_10") else t("schema_12", lang))
+        prof_opts = profile_options()
+        profile = st.selectbox(t("profile"), [p[0] for p in prof_opts], format_func=lambda p: dict(prof_opts)[p])
+    if st.button(t("see_porutham"), type="primary", icon=":material/favorite:"):
+        st.session_state.porutham = cached_porutham(bn, gn, br, gr, schema, profile)
+        st.session_state.full_match = None
+    res = st.session_state.get("porutham")
+    if not res:
+        empty(t("empty_match"))
+        return
+    html(graphs.score_ring(res["passed"], res["total"], lang, (res.get("gates") or {}).get("rajju_ok", True)))
+    html(plain.simple_box(plain.porutham_summary(res, lang), lang))
+    st.info(t("match_full_hint"), icon=":material/manage_search:")
+    _star_detail(res)
+    words_explained(["PORUTHAM", "PORUTHAM_RAJJU", "SAMASAPTAMA", "SHASHTASHTAKA", "NADI_PORUTHAM"], lang)
+
+
+# ================================================================== TODAY
+def section_panchang() -> None:
+    heading(t("panchangam_title"), t("panchang_sub"))
     c1, c2 = st.columns(2)
     with c1:
-        bn = nak_en(st.selectbox(t("bride_nak"), naks, index=3))
-        br = rasi_en(st.selectbox(t("bride_rasi"), rasis, index=1))
+        place = place_picker(t("place"), "pan_city")
     with c2:
-        gn = nak_en(st.selectbox(t("groom_nak"), naks, index=7))
-        gr = rasi_en(st.selectbox(t("groom_rasi"), rasis, index=3))
-    if st.button(t("see_porutham")):
-        st.session_state["porutham"] = match_porutham(bn, gn, br, gr, schema=schema, profile=profile)
-    res = st.session_state.get("porutham")
-    if res:
-        st.metric(t("passed"), f"{res['passed']} / {res['total']}")
-        factor_keys = ["dina", "gana", "mahendra", "sthree_deergha", "yoni", "rasi",
-                       "rasi_adhipathi", "vasya", "rajju", "vedha"]
-        if str(res.get("schema", schema)).endswith("12_v1"):
-            factor_keys += ["nadi", "shashtashtama_flag"]
-        _svg(porutham_strip_svg(res["factors"], factor_keys, lang=lang))
-        st.write(t("gates"), res["gates"])
-        st.caption(res["tier_note"])
-        st.dataframe([{
-            t("factor"): k,
-            t("match"): v.get("match"),
-            **{kk: vv for kk, vv in v.items() if kk not in {"match"}},
-        } for k, v in res["factors"].items() if k in factor_keys], width="stretch", hide_index=True)
-        term_dropdown("NADI_PORUTHAM", lang)
-        term_dropdown("SAMASAPTAMA", lang)
-        term_dropdown("SHASHTASHTAKA", lang)
-        fmap = {
-            "dina": "PORUTHAM_DINA", "gana": "PORUTHAM_GANA", "mahendra": "PORUTHAM_MAHENDRA",
-            "sthree_deergha": "PORUTHAM_STHREE_DEERGHA", "yoni": "PORUTHAM_YONI",
-            "rasi": "PORUTHAM_RASI", "rasi_adhipathi": "PORUTHAM_RASI_ADHIPATHI",
-            "vasya": "PORUTHAM_VASYA", "rajju": "PORUTHAM_RAJJU", "vedha": "PORUTHAM_VEDHA",
-            "nadi": "PORUTHAM_NADI_FACTOR",
-        }
-        for k in factor_keys:
-            if k in fmap:
-                fac = res["factors"].get(k) or {}
-                term_dropdown(fmap[k], lang, f"{k}: match={fac.get('match')} {fac}")
+        d = date_input(t("panchang_date"), date.today(), key="pan_d")
+    if not place:
+        return
+    p = cached_panchangam(d, place["tz"], place["lat"], place["lon"])
+    st.session_state.panchangam = p
+    html(plain.simple_box(plain.panchang_summary(p, lang), lang))
+    tithi, month, year = p["tithi"], p["tamil_month"], p["tamil_year"]
+    ta = lang == "ta"
+    facts([
+        (plain.tip("தமிழ் தேதி" if ta else "Tamil date", "TAMIL_CALENDAR", lang),
+         f"{month.get('ta') if ta else month.get('en')} {p.get('tamil_day', '')}",
+         f"{year.get('tamil') if ta else year.get('en')} {'ஆண்டு' if ta else 'year'}", False),
+        (plain.tip(t("tithi"), "TITHI", lang), tithi.get("tamil") if ta else tithi["name"],
+         t("waxing") if tithi["paksha"] == "shukla" else t("waning"), False),
+        (plain.tip(t("nakshatra"), "NAKSHATRA", lang), p["nakshatra"]["tamil"] if ta else p["nakshatra"]["en"], "", False),
+        (plain.tip(t("yoga_limb"), "YOGA_PANCHANGA", lang), YOGA_TAMIL.get(p["yoga"]["name"], p["yoga"]["name"]) if ta else p["yoga"]["name"], "", False),
+        (plain.tip(t("karana"), "KARANA", lang), KARANA_TAMIL.get(p["karana"]["name"], p["karana"]["name"]) if ta else p["karana"]["name"], "", False),
+    ])
+    sub_heading(t("day_title"))
+    now = datetime.now(ZoneInfo(place["tz"])) if d == date.today() else None
+    svg(graphs.day_arc(p, lang, now))
+    st.caption(t("day_cap"))
+    if p.get("cultural_month_note"):
+        note = p["cultural_month_note"]
+        st.info(note["text_ta"] if ta else note["text_en"], icon=":material/celebration:")
+    words_explained(["PANCHANGAM", "TITHI", "NAKSHATRA", "YOGA_PANCHANGA", "KARANA", "RAHU_KALAM",
+                     "YAMAGANDAM", "GULIKA", "TAMIL_CALENDAR"], lang)
 
-with tab_panch:
-    _heading("calendar", t("panchangam_title"), "PANCHANGAM")
-    city = st.selectbox(t("place"), list(CITIES), key="pan_city")
-    d = _date_input(t("panchang_date"), date.today(), key="pan_d")
-    st.caption(t("date_range_note"))
-    place = CITIES[city]
-    if st.button(t("show_panchangam")):
-        from tamil_josiyam.engine.panchangam import compute_panchangam
-        st.session_state["panchangam"] = compute_panchangam(
-            datetime.combine(d, time(12, 0)), place["tz"], place["lat"], place["lon"],
-        )
-    p = st.session_state.get("panchangam")
-    if p:
-        tithi = p["tithi"]
-        n1, n2, n3, n4 = st.columns(4)
-        n1.metric(t("tithi"), tithi.get("tamil") if lang == "ta" else tithi["name"], tithi["paksha"])
-        n2.metric(t("nakshatra"), p["nakshatra"]["tamil"] if lang == "ta" else p["nakshatra"]["en"])
-        n3.metric(t("yoga_limb"), p["yoga"]["name"])
-        n4.metric(t("karana"), p["karana"]["name"])
-        month = p["tamil_month"]
-        year = p["tamil_year"]
-        _kv([
-            (t("tamil_year"), f"{year.get('ta') if lang == 'ta' else year.get('en')} ({p.get('puthandu_year')})"),
-            (t("month"), month.get("ta") if lang == "ta" else month.get("en")),
-            (t("sunrise"), p.get("sunrise")),
-            (t("sunset"), p.get("sunset")),
-            (t("rahu_kalam"), "{start} – {end}".format(**p["rahu_kalam"]) if p.get("rahu_kalam") else ""),
-        ])
-        _svg(day_windows_svg(p, lang=lang))
-        if p.get("cultural_month_note"):
-            note = p["cultural_month_note"]
-            st.info(note["text_ta"] if lang == "ta" else note["text_en"])
-        term_dropdown("TITHI", lang, str(tithi))
-        term_dropdown("NAKSHATRA", lang, str(p.get("nakshatra")))
-        term_dropdown("YOGA_PANCHANGA", lang, str(p.get("yoga")))
-        term_dropdown("KARANA", lang, str(p.get("karana")))
-        term_dropdown("RAHU_KALAM", lang, str(p.get("rahu_kalam")))
-        term_dropdown("YAMAGANDAM", lang)
-        term_dropdown("GULIKA", lang)
-        term_dropdown("TAMIL_CALENDAR", lang)
-        term_dropdown("PUTHANDU", lang)
 
-with tab_muhur:
-    _heading("clock", t("muhurtham_title"), "MUHURTHAM")
-    naks = nak_options()
-    rasis = rasi_options()
-    jan_n = nak_en(st.selectbox(t("janma_nak"), naks, key="mu_n"))
-    jan_r = rasi_en(st.selectbox(t("janma_rasi"), rasis, key="mu_r"))
-    ev_opts = event_options()
-    event = st.selectbox(t("event"), [e[0] for e in ev_opts], format_func=lambda e: dict(ev_opts)[e])
-    city = st.selectbox(t("place"), list(CITIES), key="mu_city")
-    start = _date_input(t("start_date"), date.today(), key="mu_s")
-    st.caption(t("date_range_note"))
-    days = st.slider(t("days_search"), 7, 60, 21)
-    if st.button(t("search_muhurtham")):
-        place = CITIES[city]
-        st.session_state["muhurtham"] = search_muhurtham(
-            datetime.combine(start, time(12, 0)), days, place["tz"],
-            place["lat"], place["lon"], jan_n, jan_r, event,
-        )
-    ranked = st.session_state.get("muhurtham")
-    if ranked:
-        _svg(muhurtham_score_svg(ranked, lang=lang))
-        st.dataframe([{
-            t("date_col"): r["date"][:10],
-            t("score"): r["score"],
-            t("nakshatra"): nak_label(r["nakshatra"]),
-            t("tithi"): r["tithi"],
-            t("month"): r["tamil_month"]["ta"] if lang == "ta" else r["tamil_month"]["en"],
-            t("tara"): r["tara"]["tara"],
-            t("reasons"): "; ".join(r["reasons"]),
-        } for r in ranked], width="stretch", hide_index=True)
-        term_dropdown("TARABALAM", lang)
-        term_dropdown("CHANDRABALAM", lang)
-        term_dropdown("AMRITA_SIDDHI", lang)
-        term_dropdown("SARVARTHA_SIDDHI", lang)
-
-with tab_gochara:
-    _heading("wheel", t("gochara_title"), "GOCHARA")
+# ================================================================== ASK YOUR OWN AI
+def section_ask() -> None:
+    """The whole chart as text, ready to paste into any AI chat app. No AI runs on this site."""
+    heading(t("ask_title"), t("ask_sub"))
     rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("need_chart_short"))
+    bundle = st.session_state.get("full_match")
+    extra = {"porutham": st.session_state.get("porutham"), 
+             "panchangam": st.session_state.get("panchangam")}
+    if bundle:
+        extra["full_match"] = bundle
+    if rep:
+        prompt = build_chat_prompt(rep, lang, extra=extra)
+    elif bundle:
+        prompt = build_match_prompt(bundle, lang)
     else:
-        g = rep["gochara"]
-        sade = g["sade_sati"]
-        a, b, c, d = st.columns(4)
-        a.metric(t("sade_sati"), t("active") if sade.get("active") else t("inactive"), sade.get("phase"))
-        b.metric(t("ashtama"), t("active") if g["ashtama_sani"].get("active") else t("inactive"))
-        c.metric(t("ardha_ashtama"), t("active") if g["ardha_ashtama_sani"].get("active") else t("inactive"))
-        d.metric(t("kandaka"), t("active") if g["kandaka_sani"].get("active") else t("inactive"))
-        _svg(gochara_bars_svg(g["transits"], lang=lang))
-        st.dataframe([{
-            t("graha"): planet_label(k),
-            t("rasi"): rasi_label(v["rasi"]) if v.get("rasi") else v,
-            **{kk: vv for kk, vv in v.items() if kk != "rasi"},
-        } for k, v in g["transits"].items()], width="stretch", hide_index=True)
-        term_dropdown("SADE_SATI", lang, f"active={sade.get('active')} phase={sade.get('phase')}")
-        term_dropdown("ASHTAMA_SANI", lang, f"active={g['ashtama_sani'].get('active')}")
-        term_dropdown("ARDHA_ASHTAMA_SANI", lang, f"active={g['ardha_ashtama_sani'].get('active')}")
+        empty(t("share_need"))
+        return
+    steps = "".join(f'<div class="step rise" style="--i:{i}"><span class="n">{i + 1}</span><p>{plain.esc(x)}</p></div>'
+                    for i, x in enumerate(t("ask_steps").split("|")))
+    html(f'<div class="ask-steps">{steps}</div>')
+    if bundle:
+        st.caption(t("share_has_match"))
+    st.download_button(t("download_prompt"), data=prompt.encode("utf-8"),
+                       file_name="tamil-josiyam-for-ai.txt", mime="text/plain", icon=":material/download:")
+    st.code(prompt, language=None, wrap_lines=True, height=380)
+    sub_heading(t("ask_try"))
+    html(points([plain.esc(q) for q in t("ask_examples").split("|")]))
 
-with tab_pakshi:
-    _heading("bird", t("panchapakshi_title"), "PANCHAPAKSHI")
-    st.caption(t("panchapakshi_cap"))
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("need_chart_bird"))
-    else:
-        bird = rep["panchapakshi"]["bird"]
-        st.metric(t("birth_bird"), bird["ta"] if lang == "ta" else bird["en"])
-        st.caption(rep["panchapakshi"]["today"]["caveat"])
-        _svg(panchapakshi_slots_svg(rep["panchapakshi"]["today"]["slots"], lang=lang))
-        st.dataframe(rep["panchapakshi"]["today"]["slots"], width="stretch", hide_index=True)
 
-with tab_kp:
-    _heading("compass", t("kp_title"), "KP")
-    term_dropdown("PRASHNA", lang)
-    st.caption(t("kp_cap"))
-    q = st.text_input(t("question_opt"), "Will this job come through?")
-    city = st.selectbox(t("place_judgment"), list(CITIES), key="kp_city")
-    if st.button(t("cast_prashna")):
-        place = CITIES[city]
-        st.session_state["kp"] = prashna_kp(datetime.now(), place["tz"], place["lat"], place["lon"], q)
-    k = st.session_state.get("kp")
-    if k:
-        st.write(t("ruling_planets"), k["rp_set"])
-        st.dataframe(k["cusps"], width="stretch", hide_index=True)
-        st.dataframe(k["planets"], width="stretch", hide_index=True)
-        for f in k["ayanamsa_flag"]:
-            st.caption(f)
-
-with tab_name:
-    _heading("type", t("namakaranam_title"), "NAMAKARANAM")
-    st.caption(t("namakaranam_cap"))
-    naks = nak_options()
-    n = nak_en(st.selectbox(t("nakshatra"), naks, key="nm_n"))
-    pada = st.selectbox(t("pada"), [1, 2, 3, 4], key="nm_p")
-    from tamil_josiyam.data.namakaranam import syllables_for
-    idx = next(x["index"] for x in NAKSHATRAS if x["en"] == n)
-    rec = syllables_for(idx, pada)
-    primary = rec["tamil"] if lang == "ta" else rec["latin"]
-    st.markdown(
-        f'<div class="syllable-hero">{icon("type", 26)}'
-        f'<div class="big">{primary}</div>'
-        f'<div class="sub">{t("syllable")} · {nak_label(n)} {t("pada")} {pada}</div></div>',
-        unsafe_allow_html=True,
-    )
-    if rec.get("variant"):
-        var = rec["variant"]
-        st.caption(f"{t('variant')}: {var.get('tamil') if lang == 'ta' else var.get('latin')}")
-
-with tab_remedy:
-    _heading("landmark", t("pariharam_title"), "PARIHARAM")
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("need_chart_gem"))
-    else:
-        st.warning(t("gem_caveat"))
-        st.dataframe([{
-            t("graha"): planet_label(row["planet"]),
-            **{k: v for k, v in row.items() if k != "planet"},
-        } for row in rep["pariharam"]["gemstones"]], width="stretch", hide_index=True)
-        st.write(t("temple_graph"))
-        graph = rep["pariharam"]["graph"]
-        st.dataframe(
-            [{t("graha"): planet_label(k), **(v if isinstance(v, dict) else {"value": v})} for k, v in graph.items()],
-            width="stretch", hide_index=True,
-        )
-
-with tab_nadi:
-    _heading("kolam", t("nadi_title"), "NADI_JOTHIDAM")
-    st.error(t("nadi_never"))
-    _kv([(k, str(v)) for k, v in NADI_EDUCATION.items() if not isinstance(v, (dict, list))])
-    if NADI_EDUCATION.get("caveat"):
-        st.caption(NADI_EDUCATION["caveat"])
-
-with tab_related:
-    _heading("hash", t("related_title"), "NUMEROLOGY")
-    name = st.text_input(t("name_numerology"), "விஷ்ணு")
-    nn = name_number(name)
-    n1, n2 = st.columns(2)
-    n1.metric(t("latin_root"), nn["latin_root"], str(nn["latin_chaldean_sum"]))
-    n2.metric(t("tamil_root"), nn["tamil_root"], str(nn["tamil_uyir_sum"]))
-    st.caption(nn["caveat"])
-    day = st.number_input(t("birth_day"), 1, 31, 15)
-    bn = birth_number(int(day))
-    st.metric(t("birth_day"), bn["root"])
-    st.caption(bn["caveat"])
-    vg = vastu_guidance()
-    st.dataframe([{
-        t("vastu_dir"): k,
-        "ta": v["ta"],
-        t("prefer"): v["prefer"],
-        t("avoid"): v["avoid"],
-    } for k, v in vg["rooms"].items()], width="stretch", hide_index=True)
-    st.caption(vg["caveat"])
-    term_dropdown("VASTU", lang)
-    term_dropdown("NUMEROLOGY", lang)
-
-with tab_rules:
-    _heading("scale", t("rules_title"))
-    rid = st.selectbox("rule_id", sorted(RULES))
-    r = RULES[rid].to_dict()
-    _kv([(k, str(v)[:400]) for k, v in r.items()])
-    term_dropdown(rid, lang)
-
-with tab_terms:
-    _heading("book", t("glossary_title"))
-    st.caption(t("glossary_cap"))
-    cats = ["all"] + categories()
-    pick = st.selectbox(t("glossary_cat"), cats, format_func=lambda c: c)
-    qg = st.text_input(t("glossary_search"), "")
+# ================================================================== WORD LIST
+def section_words() -> None:
+    heading(t("words_title"), t("words_sub"))
+    c1, c2 = st.columns([1, 2])
+    cats = ["all"] + [c for c in categories() if c not in HIDDEN_WORD_GROUPS]
+    pick = c1.selectbox(t("glossary_cat"), cats, format_func=lambda c: t("all", lang) if c == "all" else c)
+    qg = c2.text_input(t("glossary_search"), "", placeholder=t("glossary_ph"), max_chars=60, autocomplete="off")
     needle = qg.strip().lower()
     keys = []
     for rec in TERMS.values():
-        if pick != "all" and rec["category"] != pick:
+        if rec["category"] in HIDDEN_WORD_GROUPS or (pick != "all" and rec["category"] != pick):
             continue
-        blob = " ".join([
-            rec["id"], rec["en"], rec["ta"], rec["what_en"], rec["tells_en"],
-            rec["what_ta"], rec["tells_ta"], rec["category"],
-        ]).lower()
+        blob = " ".join([rec["id"], rec["en"], rec["ta"], rec["what_en"], rec["tells_en"],
+                         rec["what_ta"], rec["tells_ta"], rec["category"]]).lower()
         if needle and needle not in blob:
             continue
         keys.append(rec["id"])
     st.caption(t("glossary_shown", n=len(keys)))
-    render_term_list(keys, lang)
-
-with tab_share:
-    _heading("link", t("share_title"))
-    st.caption(t("share_cap"))
-    rep = st.session_state.get("report")
-    if not rep:
-        _empty(t("share_need"))
+    if keys:
+        render_term_list(keys, lang)
     else:
-        prompt = build_chat_prompt(
-            rep, lang,
-            extra={
-                "porutham": st.session_state.get("porutham"),
-                "muhurtham": st.session_state.get("muhurtham"),
-                "panchangam": st.session_state.get("panchangam"),
-                "kp": st.session_state.get("kp"),
-            },
-        )
-        st.caption(t("share_size", n=len(prompt)))
-        st.caption(t("share_copy"))
-        st.download_button(
-            t("download_prompt"),
-            data=prompt.encode("utf-8"),
-            file_name="tamil-josiyam-chat-prompt.txt",
-            mime="text/plain",
-        )
-        st.text_area("prompt", prompt, height=420, label_visibility="collapsed")
+        st.caption(t("no_terms"))
 
-with tab_ask:
-    _heading("message", t("intent_title"))
-    q = st.text_area(t("question"), "எனக்கு ஏழரை சனி இருக்கா? When is my Guru thisai?")
-    if st.button(t("route")):
-        st.session_state["intent"] = route(q)
-    routed = st.session_state.get("intent")
-    if routed:
-        _kv([(k, str(v)) for k, v in routed.items()])
-    st.caption(t("intent_cap"))
+
+{
+    "chart": section_chart, "match": section_match, "panchang": section_panchang,
+    "ask": section_ask, "words": section_words,
+}[section]()
+
+html(f'<div class="foot">{icon("info", 14, "currentColor")} '
+     f'{plain.esc(DISCLAIMER_TA if lang == "ta" else DISCLAIMER_EN)}</div>')
+with st.expander(t("privacy_title"), icon=":material/shield:"):
+    html(points([plain.esc(x) for x in t("privacy_points").split("|")]))

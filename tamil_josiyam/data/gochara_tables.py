@@ -1,4 +1,4 @@
-"""Gochara / Peyarchi house sets — sourced, versioned.
+"""Gochara / Peyarchi house sets, sourced, versioned.
 
 Default: Tamil Sani peyarchi from natal Moon (not Lagna).
 """

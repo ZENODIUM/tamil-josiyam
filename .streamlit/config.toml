@@ -1,7 +1,34 @@
 [theme]
+# Matches tamil_josiyam/ui/theme.py (peacock teal ground, zari gold accent).
 base = "light"
-primaryColor = "#9a3412"
-backgroundColor = "#f7f1e6"
-secondaryBackgroundColor = "#fffcf7"
-textColor = "#1c1917"
+primaryColor = "#c8961e"
+backgroundColor = "#eff6f5"
+secondaryBackgroundColor = "#e0eeeb"
+textColor = "#1d2327"
 font = "sans serif"
+borderColor = "#cfe2de"
+showWidgetBorder = true
+baseRadius = "10px"
+
+[client]
+toolbarMode = "minimal"
+# visitors see a short message, never tracebacks, file paths or code
+showErrorDetails = "none"
+showErrorLinks = false
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+runOnSave = false
+enableXsrfProtection = true
+enableCORS = true
+# serves only the ./static folder (the app's own fonts)
+enableStaticServing = true
+# the app takes no uploads
+maxUploadSize = 1
+maxMessageSize = 50
+
+[logger]
+level = "warning"
